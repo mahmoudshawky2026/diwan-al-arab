@@ -347,6 +347,34 @@ nav.bottom .in{max-width:640px;margin:0 auto;display:flex;gap:4px}
 .group-head h2{font-size:1.3rem}
 .group-head .cnt{color:var(--muted);font-size:.85rem}
 .group-head .del{margin-inline-start:auto;color:var(--muted);font-size:.85rem;padding:8px 12px;min-height:40px}
+
+/* ---------- التحميلات، المعاينة، متابعة القراءة ---------- */
+.dl-row{border:1px solid var(--line);border-radius:14px;background:var(--chip);padding:14px 16px;margin-bottom:10px}
+.dl-row .dl-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.dl-row .dl-head b{font-size:1.05rem}
+.dl-size{color:var(--muted);font-size:.85rem}
+.dl-note{color:var(--muted);font-size:.85rem;line-height:1.8;margin:6px 0 0}
+.dl-prog{height:10px;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface);margin:12px 0 6px}
+.dl-prog i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-2));transition:width .35s}
+.dl-pct{font-weight:700;color:var(--gold);font-size:.9rem}
+.dl-status{font-weight:700;color:var(--gold)}
+.dl-wait{background:color-mix(in srgb,var(--gold) 12%,transparent);border:1px dashed var(--gold);border-radius:12px;padding:10px 12px;margin-top:10px;line-height:1.9;font-size:.92rem}
+.dl-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.dl-actions .btn{min-height:42px}
+.resume-card{display:flex;align-items:center;gap:14px;background:var(--surface);border:2px solid var(--gold);border-radius:var(--radius);padding:16px 18px;margin:18px 0;box-shadow:var(--shadow)}
+.resume-card .grow{flex:1;min-width:0}
+.resume-card b{color:var(--gold);font-size:.9rem}
+.resume-card h3{font-size:1.15rem;line-height:1.7;margin:2px 0}
+.resume-card .sub{color:var(--muted);font-size:.88rem}
+.preview-box{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:16px 18px;margin-top:12px}
+.prev-poem{padding:12px 0;border-bottom:1px dashed var(--line)}
+.prev-poem:last-child{border-bottom:none}
+.prev-poem h3{font-family:var(--font-poem);font-size:1.15rem}
+.prev-poem .first{font-family:var(--font-poem);color:var(--muted);line-height:2;margin:6px 0 10px}
+.dl-mini{margin-top:10px}
+.dl-mini .actions{justify-content:center}
+.book-cover-btn{border:none;background:none;padding:0;width:100%;text-align:center}
+.book-cover-btn .cover{width:100%}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -587,7 +615,7 @@ var DICT={
 /* ================= الحالة والإعدادات ================= */
 var KEY="mawso3a-poetry-v1";
 var state={theme:"lux",accent:"gold",bg:"arches",bgTransp:58,customBg:null,
-  frame:1,fontSize:21,favs:[],pageName:"Abo Zezo",fontFamily:"amiri",notifyDaily:false,groups:null};
+  frame:1,fontSize:21,favs:[],pageName:"",showPageName:true,wifiOnly:false,downloads:{},lastRead:null,fontFamily:"amiri",notifyDaily:false,groups:null};
 try{var saved=JSON.parse(localStorage.getItem(KEY)||"null");if(saved)state=Object.assign(state,saved);}catch(e){}
 function defaultGroups(favs){return [
   {id:"g-hikma",name:"قصائد الحكمة",poems:[]},
@@ -604,7 +632,17 @@ function normalizeState(){
   state.bgTransp=clampNum(state.bgTransp,0,100,58);
   state.fontSize=clampNum(state.fontSize,16,30,21);
   state.notifyDaily=state.notifyDaily===true;
-  state.pageName=typeof state.pageName==="string"?state.pageName.slice(0,60):"Abo Zezo";
+  state.showPageName=state.showPageName!==false;
+  state.pageName=typeof state.pageName==="string"?state.pageName.slice(0,60):"";
+  state.wifiOnly=state.wifiOnly===true;
+  if(!state.downloads||typeof state.downloads!=="object")state.downloads={};
+  Object.keys(state.downloads).forEach(function(k){var d=state.downloads[k];
+    if(!d||typeof d!=="object"||["idle","downloading","paused","waiting","done"].indexOf(d.status)<0){delete state.downloads[k];return;}
+    d.progress=Math.min(100,Math.max(0,Number(d.progress)||0));
+    if(d.status==="downloading")d.status="paused";});
+  if(!state.lastRead||typeof state.lastRead!=="object"||!state.lastRead.id
+     ||(state.lastRead.type!=="poem"&&state.lastRead.type!=="book"))state.lastRead=null;
+  if(state.lastRead)state.lastRead.scroll=Math.max(0,Number(state.lastRead.scroll)||0);
   if(typeof state.customBg!=="string"||
      !/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(state.customBg)){
     state.customBg=null;
@@ -631,6 +669,149 @@ function syncFavs(){
 }
 normalizeState();
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+
+/* ================= التحميلات والمعاينة ومتابعة القراءة ================= */
+/* أحجام تقديرية لعناصر العيّنة التجريبية (تُستبدل بالأحجام الحقيقية عند ربط الداتا الكاملة) */
+var DL_ITEMS=[
+ {id:"full-data",kind:"البيانات الكاملة",title:"البيانات الكاملة",sizeMB:143,real:true,target:"browse",
+  note:"٣٣٠٠ شاعر · ١١٧٠٨٨ قصيدة · ١٢٤٨٠٤٢ بيتًا — الحجم الكامل بعد التثبيت ٤٤١٫٩ ميجابايت"},
+ {id:"diwan-imru",kind:"ديوان",title:"ديوان امرؤ القيس",sizeMB:18.4,poet:"imru",target:"poet"},
+ {id:"diwan-antara",kind:"ديوان",title:"ديوان عنترة بن شداد",sizeMB:12.7,poet:"antara",target:"poet"},
+ {id:"diwan-khansa",kind:"ديوان",title:"ديوان الخنساء",sizeMB:9.8,poet:"khansa",target:"poet"},
+ {id:"diwan-jarir",kind:"ديوان",title:"ديوان جرير",sizeMB:15.2,poet:"jarir",target:"poet"},
+ {id:"diwan-mutanabbi",kind:"ديوان",title:"ديوان المتنبي",sizeMB:21.6,poet:"mutanabbi",target:"poet"},
+ {id:"diwan-shafii",kind:"ديوان",title:"ديوان الشافعي",sizeMB:14.3,poet:"shafii",target:"poet"},
+ {id:"diwan-zaydun",kind:"ديوان",title:"ديوان ابن زيدون",sizeMB:11.9,poet:"zaydun",target:"poet"},
+ {id:"diwan-shawqi",kind:"ديوان",title:"ديوان أحمد شوقي",sizeMB:19.5,poet:"shawqi",target:"poet"},
+ {id:"book-b1",kind:"كتاب",title:"ديوان المتنبي",sizeMB:8.2,book:"b1",target:"book"},
+ {id:"book-b2",kind:"كتاب",title:"ديوان الشافعي",sizeMB:6.5,book:"b2",target:"book"},
+ {id:"book-b3",kind:"كتاب",title:"المعلقات السبع",sizeMB:11.3,book:"b3",target:"book"},
+ {id:"book-b4",kind:"كتاب",title:"كتاب الأغاني",sizeMB:24.8,book:"b4",target:"book"},
+ {id:"book-b5",kind:"كتاب",title:"العقد الفريد",sizeMB:17.6,book:"b5",target:"book"}
+];
+function dlItem(id){return DL_ITEMS.filter(function(x){return x.id===id;})[0];}
+function dlState(id){var d=state.downloads[id];return d||{status:"idle",progress:0};}
+function dlSizeText(it){return "الحجم: "+num(it.sizeMB)+" ميجابايت"+(it.real?"":" · حجم تقديري (عيّنة تجريبية)");}
+function totalDownloadedMB(){var t=0;DL_ITEMS.forEach(function(it){if(dlState(it.id).status==="done")t+=it.sizeMB;});return Math.round(t*10)/10;}
+function dlBrowseGo(it){
+  if(it.target==="poet")return "poet:"+it.poet;
+  if(it.target==="book")return "book:"+it.book;
+  return "browse";
+}
+function dlRowHtml(it){
+  var st=dlState(it.id),h="";
+  h+='<div class="dl-row"><div class="dl-head"><b>'+esc(it.title)+'</b><span class="dl-size">'+dlSizeText(it)+'</span></div>';
+  if(it.note)h+='<p class="dl-note">'+esc(it.note)+'</p>';
+  if(st.status==="downloading"||st.status==="paused"){
+    h+='<div class="dl-prog"><i data-bar="'+it.id+'" style="width:'+Math.round(st.progress)+'%"></i></div>'
+     +'<span class="dl-pct" data-pct="'+it.id+'">'+num(Math.round(st.progress))+'٪</span>'
+     +(st.status==="paused"?' <span class="dl-status">· متوقف مؤقتًا — يستأنف من حيث توقف</span>':"");
+    h+='<div class="dl-actions">'
+     +(st.status==="downloading"
+       ?'<button class="btn" data-dl-pause="'+it.id+'">⏸ إيقاف مؤقت</button>'
+       :'<button class="btn solid" data-dl-resume="'+it.id+'">▶ استئناف التحميل</button>'
+        +'<button class="btn" data-dl-delete="'+it.id+'">حذف</button>')
+     +'</div>';
+  }else if(st.status==="waiting"){
+    h+='<div class="dl-wait">⏳ بانتظار الواي فاي — خيار «التحميل عبر الواي فاي فقط» مفعّل، وسيبدأ التحميل عند الاتصال بشبكة واي فاي.</div>'
+     +'<div class="dl-actions"><button class="btn solid" data-dl-anyway="'+it.id+'">تحميل رغم ذلك مرة واحدة</button>'
+     +'<button class="btn" data-dl-cancel="'+it.id+'">إلغاء</button></div>';
+  }else if(st.status==="done"){
+    h+='<div class="dl-status" style="margin-top:8px">✓ تم التحميل — متاح للقراءة دون اتصال</div>'
+     +'<div class="dl-actions"><button class="btn solid" data-go="'+dlBrowseGo(it)+'">تصفح</button>'
+     +'<button class="btn" data-dl-delete="'+it.id+'">حذف لتحرير المساحة</button></div>';
+  }else{
+    h+='<div class="dl-actions"><button class="btn solid" data-dl-start="'+it.id+'">⬇ تحميل</button></div>';
+  }
+  return h+'</div>';
+}
+var DL_TIMERS={};
+function dlTick(id){
+  var it=dlItem(id);if(!it)return;
+  var d=state.downloads[id];if(!d||d.status!=="downloading")return;
+  d.progress=Math.min(100,d.progress+3+Math.random()*5);
+  document.querySelectorAll('[data-bar="'+id+'"]').forEach(function(el){el.style.width=Math.round(d.progress)+"%";});
+  document.querySelectorAll('[data-pct="'+id+'"]').forEach(function(el){el.textContent=num(Math.round(d.progress))+"٪";});
+  if(d.progress>=100){
+    clearInterval(DL_TIMERS[id]);delete DL_TIMERS[id];
+    d.status="done";d.progress=100;persist();
+    toast("اكتمل تحميل «"+it.title+"» ❖");
+    render();
+  }
+}
+function startDownload(id,force){
+  var it=dlItem(id);if(!it)return;
+  if(state.wifiOnly&&!force){
+    state.downloads[id]={status:"waiting",progress:dlState(id).progress||0};
+    persist();render();
+    toast("التحميل عبر الواي فاي فقط مفعّل — التحميل بانتظار الواي فاي");
+    return;
+  }
+  var prev=dlState(id);
+  state.downloads[id]={status:"downloading",progress:(prev.status==="paused"||prev.status==="waiting")?prev.progress:0};
+  persist();render();
+  clearInterval(DL_TIMERS[id]);
+  DL_TIMERS[id]=setInterval(function(){dlTick(id);},400);
+  toast("بدأ تحميل «"+it.title+"» — تحميل تجريبي (محاكاة) حتى تُستضاف الداتا الكاملة");
+}
+function pauseDownload(id){
+  clearInterval(DL_TIMERS[id]);delete DL_TIMERS[id];
+  var d=state.downloads[id];if(!d)return;
+  d.status="paused";persist();render();toast("أُوقف التحميل مؤقتًا — يمكنك استئنافه لاحقًا");
+}
+function deleteDownload(id){
+  clearInterval(DL_TIMERS[id]);delete DL_TIMERS[id];
+  delete state.downloads[id];persist();render();toast("حُذف التحميل وتحررت مساحته");
+}
+function myDownloadsHtml(){
+  var done=DL_ITEMS.filter(function(it){return dlState(it.id).status==="done";});
+  var rest=DL_ITEMS.filter(function(it){return dlState(it.id).status!=="done";});
+  var h='<div class="set-card" id="myDownloads"><h3>تحميلاتي</h3>'
+   +'<p class="hint">إجمالي ما تم تحميله: <b>'+num(totalDownloadedMB())+' ميجابايت</b> · '+num(done.length)+' من '+num(DL_ITEMS.length)+' عناصر.</p>'
+   +'<p class="hint">التحميلات في هذه النسخة التجريبية محاكاة، تُحفظ حالتها على جهازك، وتُستبدل بالتحميل الحقيقي عند استضافة الداتا الكاملة على Archive.org.</p>';
+  h+=done.length?'<h3 style="margin-top:10px">✓ تم تحميلها</h3>'+done.map(dlRowHtml).join(""):'<p class="hint">لم يتم تحميل أي عنصر بعد.</p>';
+  h+='<h3 style="margin-top:16px">لم تُحمّل بعد</h3>'+rest.map(dlRowHtml).join("");
+  return h+'</div>';
+}
+function dlDiwanHtml(p){
+  var it=dlItem("diwan-"+p.id);if(!it)return "";
+  var prev=poemsOf(p.id).slice(0,2);
+  var h='<div class="set-card"><h3>تحميل ديوان '+esc(p.name)+' كاملًا</h3>'
+   +'<p class="hint">معاينة من العيّنة قبل التحميل — أول قصيدتين:</p>'
+   +prev.map(function(pm){return '<div class="prev-poem"><h3>'+esc(pm.title)+'</h3><div class="first">'+esc(pm.verses[0][0])+' ❖ '+esc(pm.verses[0][1])+'</div></div>';}).join("")
+   +dlRowHtml(it)+'</div>';
+  return h;
+}
+function previewPoemsForBook(b){
+  if(b.poet)return poemsOf(b.poet).slice(0,2);
+  return POEMS.slice(0,2);
+}
+function resumeHtml(){
+  var lr=state.lastRead;if(!lr)return "";
+  var t=lr.type==="poem"?poem(lr.id):book(lr.id);if(!t)return "";
+  var sub=lr.type==="poem"?("قصيدة · "+poet(t.poet).name):("كتاب · "+t.author);
+  return '<div class="resume-card"><div class="grow"><b>❖ متابعة القراءة</b><h3>'+esc(t.title)+'</h3>'
+   +'<div class="sub">'+esc(sub)+(lr.scroll>80?" · توقفت في موضعٍ داخل الصفحة":"")+'</div></div>'
+   +'<button class="btn solid" data-resume>استئناف القراءة</button></div>';
+}
+function resumeScrollHtml(pm){
+  var lr=state.lastRead;
+  if(!lr||lr.type!=="poem"||lr.id!==pm.id||!(lr.scroll>80))return "";
+  return '<div class="resume-card"><div class="grow"><b>❖ متابعة القراءة</b><div class="sub">توقفت سابقًا في موضعٍ داخل هذه القصيدة.</div></div>'
+   +'<button class="btn solid" data-resume-scroll>استئناف من حيث توقفت</button></div>';
+}
+/* اسم المستخدم اختياري: يُعرض الاسم فقط إذا كتبه المستخدم وفعّل إظهاره، وإلا «ديوان العرب» */
+function displayPageName(){
+  var n=(state.pageName||"").trim();
+  return (state.showPageName&&n)?n:"ديوان العرب";
+}
+function profileInitials(){
+  var n=(state.pageName||"").trim();
+  if(!state.showPageName||!n)return "❖";
+  var parts=n.split(/\s+/).filter(Boolean);
+  return (parts[0].charAt(0)+(parts.length>1?parts[1].charAt(0):"")).toUpperCase();
+}
+
 function applySettings(){
   document.documentElement.setAttribute("data-theme",state.theme);
   document.documentElement.setAttribute("data-accent",state.accent||"gold");
@@ -757,7 +938,15 @@ function pageHead(title,sub){
 var route={view:"home",arg:null},historyStack=[];
 function go(view,arg,push){
   if(push!==false)historyStack.push({view:route.view,arg:route.arg});
-  route={view:view,arg:arg||null};render();window.scrollTo(0,0);
+  route={view:view,arg:arg||null};
+  if(view==="poem"||view==="book"){
+    var t=view==="poem"?poem(arg):book(arg);
+    if(t){var prev=state.lastRead;
+      state.lastRead={type:view,id:arg,title:t.title,
+        scroll:(prev&&prev.type===view&&prev.id===arg)?prev.scroll:0,at:Date.now()};
+      persist();}
+  }
+  render();window.scrollTo(0,0);
 }
 function back(){
   var prev=historyStack.pop();
@@ -831,7 +1020,7 @@ function viewHome(){
    +'<div class="stat"><b>'+num(POETS.length)+'</b><span>شعراء في العيّنة</span></div>'
    +'<div class="stat"><b>'+num(POEMS.length)+'</b><span>قصيدة مشكّلة</span></div>'
    +'<div class="stat"><b>'+num(BOOKS.length)+'</b><span>كتب أدب</span></div></div>'
-   +secTitle("قصيدة اليوم")
+   +resumeHtml()+secTitle("قصيدة اليوم")
    +frameHtml(pod,"❖ قصيدة اليوم ❖",
       '<div class="actions"><button class="btn solid" data-go="poem:'+pod.id+'">اقرأ القصيدة</button>'
       +'<button class="btn'+(isFav(pod.id)?" fav-on":"")+'" data-fav="'+pod.id+'">'+ICONS.heart+'المفضلة</button></div>')
@@ -902,13 +1091,14 @@ function viewPoet(id){
    +p.countries.map(function(c){return '<span class="tag">'+esc(c)+'</span>';}).join("")
    +'<span class="tag">'+num(poems.length)+' قصائد في العيّنة</span></div></div>'
    +secTitle("من قصائده")
-   +'<div class="list">'+poems.map(poemRow).join("")+'</div>';
+   +'<div class="list">'+poems.map(poemRow).join("")+'</div>'
+   +dlDiwanHtml(p);
 }
 function viewPoem(id){
   var pm=poem(id);if(!pm)return viewHome();
   if(selectedVerse.poem!==pm.id)selectedVerse={poem:pm.id,index:0};
   var p=poet(pm.poet);
-  return pageHead("قراءة القصيدة",pm.topic+" · بحر "+pm.meter+" · قافية "+pm.qafiya)
+  return pageHead("قراءة القصيدة",pm.topic+" · بحر "+pm.meter+" · قافية "+pm.qafiya)+resumeScrollHtml(pm)
    +frameHtml(pm,"❖ "+pm.topic+" ❖",poemActions(pm),true)
    +'<div class="note" style="margin-top:18px">التلاوة الصوتية هنا تجريبية آلية بصوت متصفحك، والتلاوة البشرية المسجّلة تأتي في النسخة الكاملة.<br>شرح الكلمات من قاموس صغير لأصعب كلمات قصائد العيّنة، والقاموس الكامل يأتي مع الداتا الكاملة.</div>'
    +'<div class="set-card" style="margin-top:18px"><h3>خط القراءة</h3>'+fontPickerHtml()
@@ -925,22 +1115,36 @@ function viewPoem(id){
 }
 function booksGrid(){
   return '<div class="grid g-books">'+BOOKS.map(function(b){
-    return '<button class="book" data-go="book:'+b.id+'"><span class="cover" style="background:'+b.color+'">'
+    var it=dlItem("book-"+b.id),st=dlState(it.id);
+    return '<div class="book"><button class="book-cover-btn" data-go="book:'+b.id+'"><span class="cover" style="background:'+b.color+'">'
      +'<span class="orn">❖</span><h3>'+esc(b.title)+'</h3><span class="auth">'+esc(b.author)+'</span><span class="orn">❦</span></span>'
-     +'<span class="cap">'+esc(b.era)+'</span></button>';
+     +'<span class="cap">'+esc(b.era)+'</span></button>'
+     +'<div class="dl-mini"><span class="dl-size">'+dlSizeText(it)+'</span>'
+     +(st.status==="done"?'<div class="dl-status">✓ تم التحميل</div>':"")
+     +'<div class="actions"><button class="btn" data-go="book:'+b.id+'">معاينة</button>'
+     +(st.status==="done"?'<button class="btn solid" data-go="book:'+b.id+'">تصفح</button>':'<button class="btn solid" data-dl-start="'+it.id+'">تحميل</button>')
+     +'</div></div></div>';
   }).join("")+'</div>';
 }
 function viewBooks(){
   return pageHead("كتب الأدب","عيّنة من ٥ كتب — المكتبة الكاملة ٢٧٥ كتابًا")+booksGrid()
-   +'<div class="note">في النسخة الكاملة تُستورد الكتب من الإنترنت عند فتحها، ثم تُحفظ للقراءة دون اتصال.</div>';
+   +'<div class="actions" style="margin-top:16px"><button class="btn solid" data-goto-downloads>تحميلاتي</button></div>'
+  +'<div class="note">في النسخة الكاملة تُستورد الكتب من الإنترنت عند فتحها، ثم تُحفظ للقراءة دون اتصال.</div>';
 }
 function viewBook(id){
   var b=book(id);if(!b)return viewBooks();
   var linked=b.poet?poet(b.poet):null;
+  var it=dlItem("book-"+b.id);
+  var prev=previewPoemsForBook(b);
+  var prevHtml=prev.length?secTitle("معاينة قبل التحميل")
+   +'<div class="preview-box"><p class="hint">معاينة من محتوى العيّنة — أول قصيدتين من هذا الكتاب قبل تحميله كاملًا.</p>'
+   +prev.map(function(pm){return '<div class="prev-poem"><h3>'+esc(pm.title)+'</h3><div class="first">'+esc(pm.verses[0][0])+' ❖ '+esc(pm.verses[0][1])+'</div><button class="btn" data-go="poem:'+pm.id+'">اقرأ القصيدة</button></div>';}).join("")+'</div>':"";
   return pageHead(b.title,b.author+" · "+b.era)
    +'<div style="max-width:240px;margin:10px auto 4px"><div class="cover" style="background:'+b.color+'">'
    +'<span class="orn">❖</span><h3>'+esc(b.title)+'</h3><span class="auth">'+esc(b.author)+'</span><span class="orn">❦</span></div></div>'
    +'<div class="bio" style="margin-top:18px"><p>'+esc(b.desc)+'</p></div>'
+   +'<div class="set-card"><h3>تحميل الكتاب</h3>'+dlRowHtml(it)+'</div>'
+   +prevHtml
    +(linked?'<div class="actions"><button class="btn solid" data-go="poet:'+linked.id+'">اقرأ قصائد '+esc(linked.name)+' في العيّنة</button></div>':"")
    +(b.id==="b3"?secTitle("من شعراء المعلقات")+'<div class="grid g-poets">'+poetCard(poet("imru"))+poetCard(poet("antara"))+'</div>':"");
 }
@@ -966,23 +1170,30 @@ function viewSettings(){
   var light=isLightTheme();
   return pageHead("الإعدادات","الحساب والمظهر والإطارات والخلفيات والخط")
    /* الحساب والنسخة الاحتياطية */
-   +'<div class="set-card"><div class="profile"><span class="avatar">AZ</span>'
-   +'<div><h3 dir="ltr">Abo Zezo</h3><div class="sub">الحساب والنسخة الاحتياطية<br>ديوان العرب</div></div></div>'
+   +'<div class="set-card"><div class="profile"><span class="avatar">'+profileInitials()+'</span>'
+   +'<div><h3 dir="ltr">'+esc(displayPageName())+'</h3><div class="sub">الحساب والنسخة الاحتياطية<br>ديوان العرب</div></div></div>'
    +'<div class="full-stats">'
    +'<div class="stat"><b>'+num(3300)+'</b><span>شاعراً</span></div>'
    +'<div class="stat"><b>'+num(117088)+'</b><span>قصيدة</span></div>'
    +'<div class="stat"><b>'+num(1248042)+'</b><span>بيتاً</span></div></div>'
    +'<div class="actions" style="justify-content:stretch">'
-   +'<button class="btn" style="flex:1;justify-content:center" data-toast="الحساب: Abo Zezo — تُربط بيانات الحساب في النسخة الكاملة">الحساب</button>'
+   +'<button class="btn" style="flex:1;justify-content:center" data-toast="تُربط بيانات الحساب في النسخة الكاملة">الحساب</button>'
    +'<button class="btn" style="flex:1;justify-content:center" id="backupDl2">النسخة الاحتياطية</button></div>'
-   +'<div class="actions"><button class="btn solid" style="flex:1;justify-content:center" data-toast="تنزيل البيانات الكاملة يُفعَّل عند ربط الداتا بعد اعتماد الشكل">'+ICONS.dl+'تنزيل البيانات الكاملة (١٤٣ ميجابايت)</button></div>'
+   +'<div style="margin-top:14px">'+dlRowHtml(dlItem("full-data"))+'</div>'
    +'<p class="hint" style="text-align:center;margin:12px 0 0">النسخة الكاملة: ٤٤١٫٩ ميجابايت · '+num(3300)+' شاعراً · '+num(117088)+' قصيدة · '+num(1248042)+' بيتاً</p>'
    +'<div class="actions"><button class="btn" id="backupUp">استعادة نسخة احتياطية</button>'
    +'<input type="file" id="backupFile" accept="application/json,.json" hidden></div></div>'
+   /* التحميل عبر الواي فاي فقط */
+   +'<div class="set-card"><h3>التحميل</h3><div class="switch-row"><div class="grow"><b>التحميل عبر الواي فاي فقط</b>'
+   +'<p class="hint" style="margin:4px 0 0">عند تفعيله، تنتظر التحميلات الاتصال بشبكة واي فاي، ويمكنك تحميل أي عنصر رغم ذلك مرة واحدة من زر «تحميل رغم ذلك».</p></div>'
+   +'<button class="switch'+(state.wifiOnly?" on":"")+'" data-wifi-toggle role="switch" aria-checked="'+state.wifiOnly+'" aria-label="التحميل عبر الواي فاي فقط"></button></div></div>'
+   +myDownloadsHtml()
    /* اسم الصفحة على الصور */
-   +'<div class="set-card"><h3>اسم صفحتك على الصور</h3>'
-   +'<p class="hint">يظهر هذا الاسم كعلامة مائية أسفل صور القصائد التي تصدّرها من التطبيق.</p>'
-   +'<input class="text-input" id="pageName" dir="ltr" value="'+esc(state.pageName)+'" aria-label="اسم الصفحة على الصور"></div>'
+   +'<div class="set-card"><h3>اسم صفحتك على الصور <span class="dl-size">(اختياري)</span></h3>'
+   +'<p class="hint">يظهر هذا الاسم كعلامة مائية أسفل صور القصائد التي تصدّرها. اتركه فارغًا أو أخفِه إن أردت، وسيظهر «ديوان العرب» بدلًا منه.</p>'
+   +'<input class="text-input" id="pageName" dir="ltr" placeholder="اختياري — اكتب اسم صفحتك" value="'+esc(state.pageName)+'" aria-label="اسم الصفحة على الصور">'
+   +'<div class="switch-row" style="margin-top:14px"><div class="grow"><b>إظهار اسم المستخدم</b><p class="hint" style="margin:4px 0 0">عند إيقافه لا يظهر اسمك في بطاقات التصدير ولا في رأس الملف الشخصي.</p></div>'
+   +'<button class="switch'+(state.showPageName?" on":"")+'" data-showname-toggle role="switch" aria-checked="'+state.showPageName+'" aria-label="إظهار اسم المستخدم"></button></div></div>'
    /* قصيدة اليوم والإشعار */
    +'<div class="set-card"><h3>قصيدة اليوم وبيت اليوم</h3>'
    +'<div class="switch-row"><div class="grow"><b>إشعار يومي اختياري</b>'
@@ -1161,7 +1372,7 @@ function drawPoemCanvas(pm,verses,isVerse,cb){
     x.fillStyle=pal.gold;x.font="40px "+ff.canvas+", serif";
     x.fillText("❖",W/2,H-122);
     x.globalAlpha=0.9;x.font="bold 40px 'IBM Plex Sans Arabic', sans-serif";
-    x.fillText(state.pageName||"Abo Zezo",W/2,H-64);x.globalAlpha=1;
+    x.fillText(displayPageName(),W/2,H-64);x.globalAlpha=1;
     cb(cv);
   }
   x.fillStyle=pal.bg;x.fillRect(0,0,W,H);
@@ -1191,14 +1402,14 @@ function downloadCanvas(cv,name){
 function exportPoemImage(pm){
   drawPoemCanvas(pm,pm.verses,false,function(cv){
     downloadCanvas(cv,pm.title.replace(/[^\u0600-\u06FF ]/g,"")+".png");
-    toast("صُدّرت بطاقة القصيدة بعلامة "+(state.pageName||"Abo Zezo")+" ❖");
+    toast("صُدّرت بطاقة القصيدة بعلامة "+displayPageName()+" ❖");
   });
 }
 function exportVerseImage(pm,index){
   var v=pm.verses[index]||pm.verses[0];
   drawPoemCanvas(pm,[v],true,function(cv){
     downloadCanvas(cv,"بيت-"+pm.title.replace(/[^\u0600-\u06FF ]/g,"")+".png");
-    toast("صُدّرت بطاقة البيت جاهزة للنشر بعلامة "+(state.pageName||"Abo Zezo")+" ❖");
+    toast("صُدّرت بطاقة البيت جاهزة للنشر بعلامة "+displayPageName()+" ❖");
   });
 }
 function exportPoemPdf(pm){
@@ -1420,6 +1631,31 @@ document.addEventListener("click",function(ev){
   }
   var pdf=ev.target.closest("[data-pdf]");
   if(pdf){exportPoemPdf(poem(pdf.dataset.pdf));return;}
+  var dls=ev.target.closest("[data-dl-start]");
+  if(dls){startDownload(dls.dataset.dlStart,false);return;}
+  var dla=ev.target.closest("[data-dl-anyway]");
+  if(dla){startDownload(dla.dataset.dlAnyway,true);return;}
+  var dlp=ev.target.closest("[data-dl-pause]");
+  if(dlp){pauseDownload(dlp.dataset.dlPause);return;}
+  var dlr=ev.target.closest("[data-dl-resume]");
+  if(dlr){startDownload(dlr.dataset.dlResume,false);return;}
+  var dld=ev.target.closest("[data-dl-delete]");
+  if(dld){deleteDownload(dld.dataset.dlDelete);return;}
+  var dlc=ev.target.closest("[data-dl-cancel]");
+  if(dlc){deleteDownload(dlc.dataset.dlCancel);return;}
+  var wf=ev.target.closest("[data-wifi-toggle]");
+  if(wf){state.wifiOnly=!state.wifiOnly;persist();render();
+    toast(state.wifiOnly?"فُعّل التحميل عبر الواي فاي فقط":"أُلغي خيار التحميل عبر الواي فاي فقط");return;}
+  var sn=ev.target.closest("[data-showname-toggle]");
+  if(sn){state.showPageName=!state.showPageName;persist();render();
+    toast(state.showPageName?"سيظهر اسم المستخدم في البطاقات":"أُخفي اسم المستخدم — ستظهر «ديوان العرب» بدلًا منه");return;}
+  var gd=ev.target.closest("[data-goto-downloads]");
+  if(gd){go("settings");setTimeout(function(){var el=document.getElementById("myDownloads");if(el)el.scrollIntoView({behavior:"smooth",block:"start"});},80);return;}
+  var rs=ev.target.closest("[data-resume]");
+  if(rs){var lr=state.lastRead;if(lr){var sc=lr.scroll||0;go(lr.type,lr.id);
+    setTimeout(function(){window.scrollTo(0,sc);},60);}return;}
+  var rss=ev.target.closest("[data-resume-scroll]");
+  if(rss){window.scrollTo({top:(state.lastRead?state.lastRead.scroll||0:0),behavior:"smooth"});return;}
   var nav=ev.target.closest("[data-nav]");
   if(nav){if("speechSynthesis" in window)speechSynthesis.cancel();speakingId=null;historyStack=[];go(nav.dataset.nav,null,false);return;}
   if(ev.target.closest("[data-back]")){back();return;}
@@ -1454,6 +1690,14 @@ document.addEventListener("click",function(ev){
   if(fo){state.fontSize=Math.min(30,Math.max(16,state.fontSize+Number(fo.dataset.font)));
     applySettings();persist();render();return;}
 });
+/* حفظ موضع القراءة أثناء التمرير (لـ«متابعة القراءة») */
+var scrollSaveTimer=null;
+window.addEventListener("scroll",function(){
+  if(!state.lastRead)return;
+  state.lastRead.scroll=window.scrollY||0;
+  clearTimeout(scrollSaveTimer);
+  scrollSaveTimer=setTimeout(function(){persist();},800);
+},{passive:true});
 render();
 </script>
 </body>
