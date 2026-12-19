@@ -1286,10 +1286,7 @@ function viewHome(){
    +'<div class="searchbar">'+ICONS.search
    +'<input id="searchInput" type="search" placeholder="ابحث عن شاعر، أو بيت، أو موضوع…" aria-label="بحث"></div>'
    +'<div id="searchResults"></div>'
-   +'<div class="stats">'
-   +'<div class="stat"><b>'+num(POETS.length)+'</b><span>شعراء في العيّنة</span></div>'
-   +'<div class="stat"><b>'+num(POEMS.length)+'</b><span>قصيدة مشكّلة</span></div>'
-   +'<div class="stat"><b>'+num(BOOKS.length)+'</b><span>كتب أدب</span></div></div>'
+   +homeStatsHtml()
    +resumeHtml()+secTitle("قصيدة اليوم")
    +frameHtml(pod,"❖ قصيدة اليوم ❖",
       '<div class="actions"><button class="btn solid" data-go="poem:'+pod.id+'">اقرأ القصيدة</button>'
@@ -1783,6 +1780,31 @@ function openDownloadsBookSqlite(file){
    الدواوين الآن ملف الشعر فقط. */
 var DIWAN_POETRY_DB=null; /* {db, abs} : اتصال أصلي مفتوح */
 function diwanPoetryActive(){try{return localStorage.getItem("diwan-poetry-active")==="1";}catch(e){return false;}}
+function diwanRealCounts(){
+  /* v1.9.3: الأعداد الحقيقية للديوان المفعّل — المقاسة من القاعدة عند
+     التفعيل (محفوظة في localStorage). الاحتياطي ثوابت التصنيفات المطابقة
+     للقاعدة تمامًا (٢٣٠٠ شاعر · ١١٧٠٨٨ قصيدة — فُحصت بايتًا ببايت)، فيغطي
+     أيضًا الأجهزة التي فعّلت بإصدار أقدم لا يحفظ الأعداد. */
+  try{var c=JSON.parse(localStorage.getItem("diwan-poetry-counts")||"null");
+    if(c&&Number(c.poets)>0&&Number(c.poems)>0)return {poets:Number(c.poets),poems:Number(c.poems)};}catch(e){}
+  return {poets:CLASS_TOTALS.poets,poems:CLASS_TOTALS.poems};
+}
+function homeStatsHtml(){
+  /* v1.9.3: بعد تحميل ملف الديوان وتفعيله تعرض البطاقات الأعداد الحقيقية
+     المرتبطة بالبيانات الفعلية (شعراء/قصائد من القاعدة، كتب من فهرس الكتب
+     ٢٧٥) بلا عبارة «في العيّنة»؛ وقبل التفعيل تبقى أعداد العيّنة كما هي. */
+  if(diwanPoetryActive()){
+    var rc=diwanRealCounts();
+    return '<div class="stats">'
+      +'<div class="stat"><b>'+num(rc.poets)+'</b><span>شاعر</span></div>'
+      +'<div class="stat"><b>'+num(rc.poems)+'</b><span>قصيدة</span></div>'
+      +'<div class="stat"><b>'+num(BOOKS_ALL.length)+'</b><span>كتاب أدب</span></div></div>';
+  }
+  return '<div class="stats">'
+    +'<div class="stat"><b>'+num(POETS.length)+'</b><span>شعراء في العيّنة</span></div>'
+    +'<div class="stat"><b>'+num(POEMS.length)+'</b><span>قصيدة مشكّلة</span></div>'
+    +'<div class="stat"><b>'+num(BOOKS.length)+'</b><span>كتب أدب</span></div></div>';
+}
 function diwanCfg(kind){
   /* v1.9.2: الدواوين = ملف الشعر فقط. */
   return {file:"diwan-2-poetry.db.xz",dbFile:"diwan-2-poetry.SQLite.db",dbBytes:DIWAN2_DB_BYTES,xzBytes:DIWAN2_REAL_BYTES,
@@ -1849,7 +1871,14 @@ function diwanOpenDb(kind,destAbs){
       var conn={db:db,abs:destAbs,total:total};
       DIWAN_POETRY_DB=conn;
       try{localStorage.setItem(cfg.flag,"1");localStorage.setItem(cfg.absKey,destAbs);}catch(e){}
-      return conn;
+      /* v1.9.3: حفظ الأعداد المقاسة من القاعدة نفسها (شعراء + قصائد) لتظهر
+         بطاقات الرئيسية الأعداد الحقيقية بعد التفعيل؛ فشل قياس الشعراء
+         لا يُفسد التفعيل أبدًا. */
+      return db.query("SELECT COUNT(*) AS c FROM poets").then(function(r2){
+        var pc=(r2.values&&r2.values[0])?Number(r2.values[0].c)||0:0;
+        try{localStorage.setItem("diwan-poetry-counts",JSON.stringify({poets:pc,poems:total}));}catch(e){}
+        return conn;
+      }).catch(function(){return conn;});
     });
   });
 }
@@ -3370,8 +3399,8 @@ function saveBackupDirectFallback(name,data){
    يُعرض إشعار مع زر تحميل ينزّل APK عبر DownloadManager إلى
    التنزيلات/ديوان العرب/ ثم يفتح مثبّت الحزمة. إن لم يُنشر version.json
    بعد (لا Release منشور حاليًا) يقول الزر ذلك بصراحة بدل الفشل بصمت. */
-var APP_VERSION_CODE=12;
-var APP_VERSION_NAME="1.9.2";
+var APP_VERSION_CODE=13;
+var APP_VERSION_NAME="1.9.3";
 /* v1.9.2: الإصدار من الطرف الأصلي (App.getInfo) حتى لا يبقى نص قديم في التذييل — الثابت أعلاه احتياطي فقط. */
 (function(){try{var a=window.DiwanNative&&window.DiwanNative.App;if(a&&a.getInfo){a.getInfo().then(function(info){if(info&&info.version){APP_VERSION_NAME=info.version;var c=Number(info.build);if(c>0)APP_VERSION_CODE=c;}}).catch(function(){});}}catch(e){}})();
 var VERSION_JSON_URL="https://mahmoudshawky2026.github.io/diwan-al-arab/version.json";
