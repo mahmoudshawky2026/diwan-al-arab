@@ -203,9 +203,14 @@ h1,h2,h3{font-family:var(--font-head);font-weight:700;margin:0}
 .cat-chips-bar{position:fixed;bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
   inset-inline:0;max-width:100vw;overflow:hidden;z-index:40;background:var(--bg-2);
   border-top:1px solid var(--line);padding:5px 12px}
-.cat-chips-bar .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:1px;max-width:100%;overscroll-behavior-x:contain}
+.cat-chips-bar .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:1px;max-width:100%;overscroll-behavior-x:contain;scroll-behavior:smooth}
 .cat-chips-bar .chips::-webkit-scrollbar{display:none}
-.cat-chips-bar .chip{flex:0 0 auto;white-space:nowrap;padding:4px 10px;min-height:30px;font-size:.8rem}
+/* v1.9.2: حركة أنيميشنية — انتقال سلس للتمييز (خلفية/لون/حد) عند تغيّر الشريحة المحددة */
+.cat-chips-bar .chip{flex:0 0 auto;white-space:nowrap;padding:4px 10px;min-height:30px;font-size:.8rem;transition:background-color .35s ease,color .35s ease,border-color .35s ease,box-shadow .35s ease}
+/* v1.9.2: مساحتان طرفيتان داخل صف الشرائح (صفر افتراضيًا، يكبّرهما JS عند التوسيط فقط)
+   ليتسنى توسيط أول شريحة وآخر شريحة أيضًا — فالصف لا يمكن تمريره أبعد من محتواه. */
+.cat-chips-bar .chips::before{content:"";flex:0 0 auto;width:var(--chip-pad-before,0px)}
+.cat-chips-bar .chips::after{content:"";flex:0 0 auto;width:var(--chip-pad-after,0px)}
 .cat-chips-bar .chip small{font-size:.66rem;margin-top:0}
 /* v1.8: الشريحة السفلية المحددة تأخذ لونًا مختلفًا كالتبويبات العلوية (خلفية ذهبية ونص فاتح) */
 .cat-chips-bar .chip.on{background:var(--gold);color:var(--on-gold);border-color:var(--gold)}
@@ -307,7 +312,8 @@ nav.bottom .in{max-width:640px;margin:0 auto;display:flex;gap:4px}
 .toast{position:fixed;bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
   inset-inline:0;z-index:90;display:flex;justify-content:center;pointer-events:none;opacity:0;transform:translateY(8px);transition:.25s;padding:0 16px}
 .toast.show{opacity:1;transform:none}
-.toast span{background:var(--gold);color:var(--on-gold);padding:11px 20px;border-radius:999px;font-weight:700;box-shadow:var(--shadow);max-width:calc(100vw - 32px);text-align:center;line-height:1.7;pointer-events:auto;cursor:pointer}
+/* v1.9.2: التنبيه لا يعترض اللمس أبدًا — كان نصّ التنبيه الطويل (سطران) يغطي زر «رجوع إلى الشعراء» أسفل صفحة الشاعر فيبتلع الضغطة (تختفي الرسالة فقط ولا يتنقل التطبيق)؛ الرسالة تختفي تلقائيًا بعد 2.6 ثانية. */
+.toast span{background:var(--gold);color:var(--on-gold);padding:11px 20px;border-radius:999px;font-weight:700;box-shadow:var(--shadow);max-width:calc(100vw - 32px);text-align:center;line-height:1.7;pointer-events:none}
 .toast span::after{content:" ✕";font-size:.8em;opacity:.75}
 .fade{animation:fade .3s ease}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -814,14 +820,14 @@ function normalizeState(){
     if(state.bg==="custom")state.bg="arches";
   }
   if(!Array.isArray(state.favs))state.favs=[];
-  state.favs=state.favs.filter(function(id){return typeof id==="string"&&poem(id);});
+  state.favs=state.favs.filter(function(id){return typeof id==="string"&&(id.indexOf("db:")===0||poem(id));});
   if(!Array.isArray(state.groups)||!state.groups.length)
     state.groups=defaultGroups(state.favs);
   state.groups=state.groups.filter(function(g){return g&&typeof g==="object";}).map(function(g,i){
     return {
       id:/^[A-Za-z0-9_-]+$/.test(g.id||"")?g.id:"g-restored-"+i,
       name:typeof g.name==="string"&&g.name.trim()?g.name.slice(0,60):"مجموعة",
-      poems:Array.isArray(g.poems)?g.poems.filter(function(id){return typeof id==="string"&&poem(id);}):[]
+       poems:Array.isArray(g.poems)?g.poems.filter(function(id){return typeof id==="string"&&(id.indexOf("db:")===0||poem(id));}):[]
     };
   });
   if(!state.groups.length)state.groups=defaultGroups(state.favs);
@@ -840,8 +846,6 @@ function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e)
 var DL_ITEMS=[
  {id:"diwan-2",kind:"ديوان كامل",title:"دواوين الشعر الكاملة — الملف الأول",sizeMB:150,real:true,target:"browse",url:"https://archive.org/download/aldiwan-al-sheri-data-2026/diwan-2-poetry.db.xz",
   note:"النص الشعري الكامل: ١١٧٠٨٨ قصيدة — الملف diwan-2-poetry.db.xz"},
- {id:"diwan-3",kind:"ديوان كامل",title:"دواوين الشعر الكاملة — الملف الثاني",sizeMB:497,real:true,target:"browse",url:"https://archive.org/download/aldiwan-al-sheri-data-2026/diwan-3-books.db.xz.000",
-  note:"النص الكامل لكتب الأدب: ٢٧٥ كتابًا — الملف diwan-3-books.db.xz"},
  {id:"diwan-imru",kind:"ديوان",title:"ديوان امرؤ القيس",sizeMB:18.4,poet:"imru",target:"poet"},
  {id:"diwan-antara",kind:"ديوان",title:"ديوان عنترة بن شداد",sizeMB:12.7,poet:"antara",target:"poet"},
  {id:"diwan-khansa",kind:"ديوان",title:"ديوان الخنساء",sizeMB:9.8,poet:"khansa",target:"poet"},
@@ -1018,8 +1022,16 @@ applySettings();
 function $(s){return document.querySelector(s);}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
 function num(n){return Number(n).toLocaleString("ar-EG");}
-function poet(id){return POETS.filter(function(p){return p.id===id;})[0];}
-function poem(id){return POEMS.filter(function(p){return p.id===id;})[0];}
+var DB_POEM_CACHE={}; /* "db:<id>" -> poem object compatible with viewPoem */
+var DB_POET_CACHE={}; /* "dbpoet:<id>" -> {id,name,era,countries,years,bio} */
+function poet(id){
+  if(String(id||"").indexOf("dbpoet:")===0)return DB_POET_CACHE[id];
+  return POETS.filter(function(p){return p.id===id;})[0];
+}
+function poem(id){
+  if(String(id||"").indexOf("db:")===0)return DB_POEM_CACHE[id]||null;
+  return POEMS.filter(function(p){return p.id===id;})[0];
+}
 function book(id){return BOOKS.filter(function(b){return b.id===id;})[0];}
 function poemsOf(pid){return POEMS.filter(function(p){return p.poet===pid;});}
 function isFav(id){return (state.groups||[]).some(function(g){return g.poems.indexOf(id)>-1;});}
@@ -1029,10 +1041,12 @@ function norm(s){return String(s).replace(/[\u064B-\u0652\u0640]/g,"")
 var toastTimer=null,toastBound=false;
 /* v1.4: صورة صاحب الفكرة مضمّنة في التطبيق (تظهر دائمًا بلا إنترنت) */
 var FOUNDER_PHOTO="data:image/jpeg;base64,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";
-const GUIDE_PDF_URL='https://archive.org/download/diwan-al-arab-guide/diwan-al-arab-guide.pdf';
-/* v1.4: الملف الثاني مقسوم جزأين على Archive.org (248,500,840 بايت لكل جزء — تم التحقق من بيانات العنصر) */
-const DIWAN3_PART0_URL='https://archive.org/download/aldiwan-al-sheri-data-2026/diwan-3-books.db.xz.000';
-const DIWAN3_PART1_URL='https://archive.org/download/aldiwan-al-sheri-data-2026/diwan-3-books.db.xz.001';
+const GUIDE_PDF_URL='https://mahmoudshawky2026.github.io/diwan-al-arab/diwan-al-arab-guide.pdf';
+/* v1.9: الأحجام الحقيقية بالبايت — لا تُحسب أبدًا من sizeMB المقرّب (150MB→157,286,400
+   كان يرفع سقف التقدّم إلى ~96٪ ويستحيل معه إكمال مراقب المجلد) */
+const DIWAN2_URL='https://archive.org/download/aldiwan-al-sheri-data-2026/diwan-2-poetry.db.xz';
+const DIWAN2_REAL_BYTES=150493892, DIWAN2_DB_BYTES=463364096;
+const DIWAN2_POEMS_COUNT=117088;
 var settingsOpen=null; /* v1.4: قسم الإعدادات المفتوح في الأكورديون — null يعني الكل مطوي */
 var bookSearchHit=0; /* v1.4: سطر نتيجة البحث المميَّز داخل الكتاب */
 function toast(msg){var t=$("#toast");t.querySelector("span").textContent=msg;
@@ -1203,7 +1217,7 @@ var NAV=[["home","الرئيسية","home"],["browse","التصنيفات","grid
          ["poets","الشعراء","users"],["settings","الإعدادات","gear"]];
 function renderNav(){
   var active={home:"home",browse:"browse",books:"books",favs:"favs",poets:"poets",poetall:"poets",settings:"settings",
-    poet:"browse",poem:"browse",book:"books",bookview:"books",list:"browse",search:"home",about:"home",support:"home"}[route.view];
+     poet:"browse",poem:"browse",dbpoem:"browse",book:"books",bookview:"books",list:"browse",search:"home",about:"home",support:"home"}[route.view];
   $("#bottomNav").innerHTML=NAV.map(function(n){
     return '<button class="nav-btn'+(active===n[0]?" on":"")+'" data-nav="'+n[0]+'">'+ICONS[n[2]]+n[1]+'</button>';
   }).join("");
@@ -1215,7 +1229,8 @@ function render(){
   else if(v==="browse")html=viewBrowse(route.arg||"eras");
   else if(v==="list")html=viewList(route.arg);
   else if(v==="poet")html=viewPoet(route.arg);
-  else if(v==="poem")html=viewPoem(route.arg);
+   else if(v==="poem")html=viewPoem(route.arg);
+  else if(v==="dbpoem")html=viewDbPoem(route.arg);
   else if(v==="books")html=viewBooks();
   else if(v==="bookview")html=viewBookFile(route.arg||"");
   else if(v==="book")html=viewBook(route.arg);
@@ -1228,6 +1243,7 @@ function render(){
   else if(v==="support")html=viewSupport();
   $("#app").innerHTML='<div class="fade">'+html+'</div>';
   bindView();
+  if(v==="browse")centerActiveCatChip(); /* v1.9.2: توسيط الشريحة المحددة بحركة سلسة */
 }
 function poemOfDay(){
   var d=new Date(),seed=d.getFullYear()*372+(d.getMonth()+1)*31+d.getDate();
@@ -1330,6 +1346,16 @@ function viewPoetAll(id){
   var samples=(CLASS_SAMPLES||[]).filter(function(s){return s[1]===p[1];}).slice(0,20);
   var h=pageHead(p[1],"شاعر · "+(p[2]||"—")+" · "+(p[3]||"غير محدد"))
    +'<div class="resume-card"><div class="grow"><b>❖ '+esc(p[1])+'</b><h3>'+num(p[4])+' قصيدة · '+num(p[5])+' بيتًا</h3><div class="sub">'+esc(p[2]||"")+(p[3]?" · "+esc(p[3]):"")+(p[6]==="F"?" · شاعرة":" · شاعر")+'</div></div></div>';
+  /* v1.9: عند التفعيل تُخفى العيّنة والملاحظة وزر الإعدادات، وتُعرض قصائد
+     الديوان الكامل من القاعدة بدلًا منها (كما في viewPoet) */
+  if(diwanPoetryActive()){
+    setTimeout(function(){loadDbPoetPoems(p[1]);},30);
+    h+='<div class="note">✓ الدواوين الكاملة مفعّلة — القراءة دون إنترنت</div>'
+     +secTitle("من قصائده — الديوان الكامل")
+     +'<div id="dbPoems"><p class="hint">جارٍ تحميل قصائد '+esc(p[1])+' من الديوان الكامل…</p></div>'
+     +'<div class="actions" style="margin-top:14px"><button class="btn" data-nav="poets">رجوع إلى الشعراء</button></div>';
+    return h;
+  }
   if(samples.length)h+=secTitle("قصائد في العيّنة — "+num(samples.length))+'<div class="list">'+samples.map(function(sm){return catPoemRow(sm,"عيّنة");}).join("")+'</div>';
   h+='<div class="note">قصائد «'+esc(p[1])+'» الكاملة تأتي مع تحميل الدواوين الكاملة من الإعدادات.</div>'
    +'<div class="actions" style="margin-top:14px"><button class="btn solid" data-nav="settings">تحميل الدواوين الكاملة</button><button class="btn" data-nav="poets">رجوع إلى الشعراء</button></div>';
@@ -1398,6 +1424,14 @@ function nativeBookPath(file){ return "books/" + file; }
    المطلق — أما معرّف الكتاب (book_10.db) فيبقى كما هو في كل مكان آخر. */
 function nativeBookFile(file){ return String(file).replace(/\.db$/, ".SQLite.db"); }
 function nativeBookDiskPath(file){ return "books/" + nativeBookFile(file); }
+/* v1.9: مطابقة أحداث التقدّم باسم الملف لا بالرابط الكامل — Archive.org يعيد
+   التوجيه فيتغيّر الرابط النهائي وتضيع كل الأحداث عند المقارنة الحرفية pr.url===url */
+function progressUrlMatches(prUrl, file){
+  var u=String(prUrl||"").split("?")[0], f=String(file||"").split("?")[0];
+  if(!u||!f)return false;
+  if(u===f)return true;
+  return u.endsWith(f);
+}
 function startNativeBookDownload(file,url,title,sizeMB){
   /* تنزيل أصلي صامت داخل التطبيق: لا متصفح، لا صفحة أرشيف، لا اختيار ملف.
      Filesystem.downloadFile يتدفق إلى مجلد بيانات التطبيق الخاص (Directory.Data)،
@@ -1414,7 +1448,7 @@ function startNativeBookDownload(file,url,title,sizeMB){
   FS.mkdir({path:"books", directory:Dir.Data, recursive:true}).catch(function(){})
   .then(function(){
     return FS.addListener("progress", function(pr){
-      if(pr && pr.url===url){
+      if(pr && progressUrlMatches(pr.url, file)){
         var tot=pr.contentLength||totalBytes;
         if(tot>0){ BOOK_DL_PROGRESS[file]=Math.min(100, pr.bytes/tot*100); updateDlBtn(file); }
       }
@@ -1461,6 +1495,7 @@ function waitForDownload(DD,id,file,fromPc,toPc,totalBytes,allowQueryLost){
     var t=setInterval(function(){
       DD.query({id:id}).then(function(q){
         fails=0;
+        if(q.bytesTotal>0)totalBytes=q.bytesTotal; /* v1.9: ثبّت الحجم الحقيقي متى عرفه النظام */
         var tot=(q.bytesTotal>0)?q.bytesTotal:(totalBytes||0);
         if(tot>0&&q.bytesDownloaded!=null){
           var pc=fromPc+Math.round(q.bytesDownloaded*100/tot*(toPc-fromPc)/100);
@@ -1499,15 +1534,20 @@ function startFolderWatcher(file,expectedBytes,rec){
   var nat=nativeFs();
   if(!nat||!nat.DiwanDownload||!nat.DiwanDownload.stat)return;
   var DD=nat.DiwanDownload,fname=nativeBookFile(file),checks=0,lastSize=-1,still=0;
+  var sub=(rec&&rec.subFolder)||"Book"; /* v1.9: ملفات الداتا في "Data" لا "Book" */
   BOOK_DL_WATCH[file]=setInterval(function(){
     if(BOOK_DL_PROGRESS[file]==null){stopFolderWatcher(file);return;}
-    DD.stat({fileName:fname,subFolder:"Book"}).then(function(r){
+    /* v1.9: جرّب الاسمين (.SQLite.db ثم .db) — ملف وُضع يدويًا باسم .db يُرى أيضًا */
+    DD.stat({fileName:fname,subFolder:sub}).catch(function(){return DD.stat({fileName:file,subFolder:sub});}).then(function(r){
       if(BOOK_DL_PROGRESS[file]==null){stopFolderWatcher(file);return;}
       var sz=(r&&r.exists)?(r.size||0):0;
       if(sz>0&&expectedBytes>0){
         var pc=Math.min(100,Math.round(sz/expectedBytes*100));
         if(pc>(BOOK_DL_PROGRESS[file]||0)){BOOK_DL_PROGRESS[file]=pc;updateDlBtn(file);}
-        if(sz>=expectedBytes*0.995){stopFolderWatcher(file);finishDownloadsBookDownload(file,rec);return;}
+        /* v1.9.1: ملف داتا لا يُكتمَل إلا بحجمه الحقيقي كاملًا — 99.5٪ من
+           ملف .xz مقطوع ما زال فاسدًا ولا يُفك */
+        var needFull=/\.xz$/.test(file);
+        if(sz>=expectedBytes*(needFull?1:0.995)){stopFolderWatcher(file);finishDownloadsBookDownload(file,rec);return;}
       }
       if(sz===lastSize){still++;}else{still=0;lastSize=sz;}
       checks++;
@@ -1535,8 +1575,19 @@ function finishDownloadsBookDownload(file,rec){
   stopFolderWatcher(file);
   rec=rec||loadActiveDls()[file]||{title:file,sizeMB:0};
   delete BOOK_DL_PROGRESS[file];delActiveDl(file);
-  BOOK_FILES[file]={title:rec.title,sizeMB:rec.sizeMB,storage:"downloads",downloadId:rec.downloadId,absPath:rec.absPath||""};
-  idbPut({id:file,title:rec.title,sizeMB:rec.sizeMB,downloadedAt:Date.now(),storage:"downloads",downloadId:rec.downloadId,absPath:rec.absPath||""}).catch(function(){});
+  var sub=(rec&&rec.subFolder)||"Book";
+  BOOK_FILES[file]={title:rec.title,sizeMB:rec.sizeMB,storage:"downloads",downloadId:rec.downloadId,absPath:rec.absPath||"",subFolder:sub,realBytes:rec.realBytes||0};
+  idbPut({id:file,title:rec.title,sizeMB:rec.sizeMB,downloadedAt:Date.now(),storage:"downloads",downloadId:rec.downloadId,absPath:rec.absPath||"",subFolder:sub,realBytes:rec.realBytes||0}).catch(function(){});
+  if(/\.xz$/.test(file))clearDiwanIncomplete(file); /* v1.9.1: تنزيل مكتمل يُلغي أي علامة «غير مكتمل» قديمة */
+  if(file==="diwan-2-poetry.db.xz"){
+    toast("اكتمل تحميل «"+rec.title+"» — حُفظ في التنزيلات/ديوان العرب/Data/"+file);
+    render();
+    /* v1.9: تفعيل تلقائي بعد اكتمال ملف الداتا (فك الضغط + فتح القاعدة) */
+    setTimeout(function(){
+      activateDiwan2(rec.absPath||"");
+    },400);
+    return;
+  }
   toast("اكتمل تحميل «"+rec.title+"» — حُفظ في التنزيلات/ديوان العرب/Book/"+nativeBookFile(file));
   render();
 }
@@ -1546,25 +1597,29 @@ function resumeActiveDownloads(){
   var DD=nat.DiwanDownload,m=loadActiveDls();
   Object.keys(m).forEach(function(file){
     var rec=m[file];
+    if(rec&&rec.kind==="diwan3"){delActiveDl(file);return;} /* v1.9.2: حزمة الكتب أُلغيت — تُمسح سجلات أجزائها القديمة */
     if(BOOK_FILES[file]){delActiveDl(file);return;}
     if(BOOK_DL_PROGRESS[file]!=null)return; /* يُتتبَّع أصلًا في هذه الجلسة */
+    var realBytes=rec.realBytes||Math.round((rec.sizeMB||0)*1048576); /* v1.9: الحجم الحقيقي أولًا */
     DD.query({id:rec.downloadId}).then(function(q){
       if(q.status==="SUCCESSFUL"){finishDownloadsBookDownload(file,rec);}
       else if(q.status==="RUNNING"||q.status==="PENDING"||q.status==="PAUSED"){
         BOOK_DL_PROGRESS[file]=0;
-        startFolderWatcher(file,Math.round((rec.sizeMB||0)*1048576),rec);
-        waitForDownload(DD,rec.downloadId,file,0,100,Math.round((rec.sizeMB||0)*1048576),true)
+        startFolderWatcher(file,realBytes,rec);
+        waitForDownload(DD,rec.downloadId,file,0,100,realBytes,true)
           .then(function(q2){if(q2&&q2.status==="QUERY_LOST")return;finishDownloadsBookDownload(file,rec);})
           .catch(function(){failDownloadsBookDownload(file,rec,new Error("تعذّر تتبّع التنزيل"));});
       }else{delActiveDl(file);delete BOOK_DL_PROGRESS[file];scanDownloadsFolder();}
     }).catch(function(){scanDownloadsFolder();});
   });
+  render(); /* v1.9: أعد رسم الأزرار فورًا بعد فحص حالة الاستئناف */
 }
 function scanDownloadsFolder(){
   var nat=nativeFs();
   if(!nat||!nat.DiwanDownload||!nat.DiwanDownload.list)return Promise.resolve(false);
   return nat.DiwanDownload.list({}).then(function(r){
     var changed=false;
+    var diwanSeen={}; /* v1.9.1: مرشحو ملفي الدواوين — يُحسم أمرهم بعد الفحص */
     (r.files||[]).forEach(function(f){
       var mm=/^(book_\d+)\.(?:SQLite\.db|db)$/.exec(f.name||"");
       if(mm){
@@ -1574,19 +1629,46 @@ function scanDownloadsFolder(){
         /* v1.8: الملف قد يكون في الجذر (إصدارات قديمة) أو في مجلد Book الفرعي
            (الجديد) — نحفظ مساره المطلق كما أعاده البلجن ليُفتح مباشرة بعد
            إعادة التثبيت دون إعادة تنزيل */
-        BOOK_FILES[file]={title:meta?meta.t:file,size:f.size||0,downloadedAt:Date.now(),storage:"downloads",absPath:f.absPath||""};
-        idbPut({id:file,title:meta?meta.t:file,size:f.size||0,downloadedAt:Date.now(),storage:"downloads",absPath:f.absPath||""}).catch(function(){});
+        var subF=(f.absPath||"").indexOf("/Data/")>-1?"Data":((f.absPath||"").indexOf("/Book/")>-1?"Book":"");
+        BOOK_FILES[file]={title:meta?meta.t:file,size:f.size||0,downloadedAt:Date.now(),storage:"downloads",absPath:f.absPath||"",subFolder:subF};
+        idbPut({id:file,title:meta?meta.t:file,size:f.size||0,downloadedAt:Date.now(),storage:"downloads",absPath:f.absPath||"",subFolder:subF}).catch(function(){});
         changed=true;
         return;
       }
-      /* v1.8: ملفا الدواوين الكاملين أيضًا — ليظهرا «عرض» بعد إعادة التثبيت */
-      var dm=/^(diwan-2-poetry\.db\.xz|diwan-3-books\.db\.xz)$/.exec(f.name||"");
+      /* v1.9.1: ملفا الدواوين — يُجمَعان أولًا ثم يُحسم أمرهما بعد الفحص:
+         نسخة مكتملة (الحجم الحقيقي) تُسجَّل ✅ بالمسار الحقيقي، وإلا
+         يُسجَّل الملف «غير مكتمل» ولا يُعرض ✅ أبدًا */
+      var dm=/^(diwan-2-poetry\.db\.xz)$/.exec(f.name||"");
       if(dm){
         var dfile=dm[1];
-        if(BOOK_FILES[dfile])return;
-        var dtitle=dfile==="diwan-2-poetry.db.xz"?"دواوين الشعر الكاملة — الملف الأول":"دواوين الشعر الكاملة — الملف الثاني";
-        BOOK_FILES[dfile]={title:dtitle,size:f.size||0,downloadedAt:Date.now(),storage:"downloads",absPath:f.absPath||""};
-        idbPut({id:dfile,title:dtitle,size:f.size||0,downloadedAt:Date.now(),storage:"downloads",absPath:f.absPath||""}).catch(function(){});
+        var subD=(f.absPath||"").indexOf("/Data/")>-1?"Data":((f.absPath||"").indexOf("/Book/")>-1?"Book":"");
+        var rankD=subD==="Data"?0:(subD==="Book"?1:2);
+        var cand={size:f.size||0,absPath:f.absPath||"",subFolder:subD,rank:rankD};
+        var prev=diwanSeen[dfile];
+        if(!prev)diwanSeen[dfile]=cand;
+        else{
+          var pc=prev.size===diwanRealBytes(dfile)?0:1, cc=cand.size===diwanRealBytes(dfile)?0:1;
+          if(cc<pc||(cc===pc&&(cand.rank<prev.rank||(cand.rank===prev.rank&&cand.size>prev.size))))diwanSeen[dfile]=cand;
+        }
+      }
+    });
+    Object.keys(diwanSeen).forEach(function(dfile){
+      var best=diwanSeen[dfile], rb=diwanRealBytes(dfile);
+      var dtitle="دواوين الشعر الكاملة — الملف الأول";
+      if(best.size!==rb){
+        var inc=BOOK_INCOMPLETE[dfile];
+        if(!inc||inc.size!==best.size||inc.absPath!==best.absPath){
+          BOOK_INCOMPLETE[dfile]={title:dtitle,size:best.size,realBytes:rb,absPath:best.absPath,subFolder:best.subFolder};
+          persistIncomplete();changed=true;
+        }
+        if(BOOK_FILES[dfile]){delete BOOK_FILES[dfile];idbDel(dfile).catch(function(){});changed=true;}
+        return;
+      }
+      if(BOOK_INCOMPLETE[dfile]){delete BOOK_INCOMPLETE[dfile];persistIncomplete();changed=true;}
+      var rec=BOOK_FILES[dfile];
+      if(!rec||rec.absPath!==best.absPath||rec.subFolder!==best.subFolder||rec.size!==best.size){
+        BOOK_FILES[dfile]={title:dtitle,size:best.size,downloadedAt:Date.now(),storage:"downloads",absPath:best.absPath,subFolder:best.subFolder,realBytes:rb};
+        idbPut({id:dfile,title:dtitle,size:best.size,downloadedAt:Date.now(),storage:"downloads",absPath:best.absPath,subFolder:best.subFolder,realBytes:rb}).catch(function(){});
         changed=true;
       }
     });
@@ -1599,102 +1681,51 @@ function startDownloadsBookDownload(file,url,title,sizeMB){
   var fname=nativeBookFile(file);
   BOOK_DL_PROGRESS[file]=0;render();
   /* v1.5: احترام «الواي فاي فقط» على مستوى النظام أيضًا */
+  var realBytes=(file==="diwan-2-poetry.db.xz")?DIWAN2_REAL_BYTES:Math.round(sizeMB*1048576);
   DD.download({url:url,fileName:fname,title:title,allowMetered:!state.wifiOnly,subFolder:"Book"}).then(function(r){
     BOOK_DL_IDS[file]=r.id;
-    var rec={title:title,sizeMB:sizeMB,downloadId:r.id,absPath:r.absPath};
+    var rec={title:title,sizeMB:sizeMB,realBytes:realBytes,downloadId:r.id,absPath:r.absPath,subFolder:"Book"};
     saveActiveDl(file,rec); /* v1.5: يُستأنف التتبّع بعد إعادة التشغيل */
-    startFolderWatcher(file,Math.round(sizeMB*1048576),rec); /* v1.6: مراقب المجلد بجانب الاستطلاع */
-    return waitForDownload(DD,r.id,file,0,100,Math.round(sizeMB*1048576),true).then(function(q){
+    startFolderWatcher(file,realBytes,rec); /* v1.6: مراقب المجلد بجانب الاستطلاع */
+    return waitForDownload(DD,r.id,file,0,100,realBytes,true).then(function(q){
       if(q&&q.status==="QUERY_LOST")return null; /* نسلّم الإكمال لمراقب المجلد */
       return r;
     });
   }).then(function(r){
     if(!r)return; /* QUERY_LOST: مراقب المجلد سيُكمل عند وصول الملف */
-    finishDownloadsBookDownload(file,{title:title,sizeMB:sizeMB,downloadId:r.id,absPath:r.absPath});
+    finishDownloadsBookDownload(file,{title:title,sizeMB:sizeMB,realBytes:realBytes,downloadId:r.id,absPath:r.absPath,subFolder:"Book"});
   }).catch(function(e){
     failDownloadsBookDownload(file,{title:title,sizeMB:sizeMB},e);
   });
 }
-function startDiwan3Download(title,sizeMB){
-  /* v1.4: الملف الثاني (497 ميجابايت) مقسوم جزأين .000/.001 — يُنزَّلان
-     تباعًا ثم يُدمجان تلقائيًا في ملف واحد، مع تقدّم موحّد 0–100٪. */
-  var file="diwan-3-books.db.xz";
-  if(BOOK_DL_PROGRESS[file]!=null)return;
+/* v1.9: الملف الأول (diwan-2) — تنزيل مباشر إلى مجلد Data بالحجم الحقيقي،
+   ثم تفعيل تلقائي (finishDownloadsBookDownload). */
+function startDiwan2Download(title,sizeMB){
+  var file="diwan-2-poetry.db.xz";
   var DD=(nativeFs()&&window.DiwanNative.DiwanDownload)?window.DiwanNative.DiwanDownload:null;
-  var useDownloads=!!DD&&state.bookStorage==="downloads";
+  if(!DD){return false;}
   BOOK_DL_PROGRESS[file]=0;render();
-  toast("جارٍ تحميل الملف الثاني (جزآن)…");
-  if(useDownloads){
-    DD.download({url:DIWAN3_PART0_URL,fileName:"diwan-3-books.db.xz.000",title:title+" — الجزء 1",allowMetered:!state.wifiOnly,subFolder:"Book"}).then(function(r0){
-      return waitForDownload(DD,r0.id,file,0,50,Math.round(sizeMB*1048576/2)).then(function(){return r0;});
-    }).then(function(r0){
-      return DD.download({url:DIWAN3_PART1_URL,fileName:"diwan-3-books.db.xz.001",title:title+" — الجزء 2",allowMetered:!state.wifiOnly,subFolder:"Book"}).then(function(r1){
-        return waitForDownload(DD,r1.id,file,50,100,Math.round(sizeMB*1048576/2)).then(function(){return [r0.id,r1.id];});
-      });
-    }).then(function(ids){
-      toast("جارٍ دمج الجزأين…");
-      return DD.concatDownloads({ids:ids,destName:"diwan-3-books.db.xz",subFolder:"Book"}).then(function(r){
-        ids.forEach(function(id){DD.remove({id:id}).catch(function(){});});
-        return r;
-      });
-    }).then(function(r){
-      delete BOOK_DL_PROGRESS[file];
-      BOOK_FILES[file]={title:title,sizeMB:sizeMB,storage:"downloads"};
-      idbPut({id:file,title:title,sizeMB:sizeMB,downloadedAt:Date.now(),storage:"downloads"}).catch(function(){});
-      toast("اكتمل تحميل الملف الثاني — حُفظ في التنزيلات/ديوان العرب/Book/diwan-3-books.db.xz");
-      render();
-    }).catch(function(e){
-      delete BOOK_DL_PROGRESS[file];render();
-      toast("تعذّر تحميل الملف الثاني ("+(e&&e.message?e.message:"خطأ غير معروف")+")");
+  DD.download({url:DIWAN2_URL,fileName:file,title:title,allowMetered:!state.wifiOnly,subFolder:"Data"}).then(function(r){
+    var rec={title:title,sizeMB:sizeMB,realBytes:DIWAN2_REAL_BYTES,downloadId:r.id,absPath:r.absPath,subFolder:"Data",kind:"diwan2"};
+    saveActiveDl(file,rec);
+    startFolderWatcher(file,DIWAN2_REAL_BYTES,rec);
+    return waitForDownload(DD,r.id,file,0,100,DIWAN2_REAL_BYTES,true).then(function(q){
+      if(q&&q.status==="QUERY_LOST")return null;
+      return r;
     });
-    return;
-  }
-  if(nativeFs()){
-    if(!DD){delete BOOK_DL_PROGRESS[file];render();toast("تعذّر دمج جزأي الملف الثاني — البلجن الأصلي غير متاح");return;}
-    var Fs=window.DiwanNative.Filesystem,Dir=window.DiwanNative.Directory;
-    var p0="books/diwan-3-books.db.xz.000",p1="books/diwan-3-books.db.xz.001",dest="books/diwan-3-books.db.xz";
-    var progressHandle=null;
-    function cleanup(){if(progressHandle&&progressHandle.remove){progressHandle.remove().catch(function(){});}progressHandle=null;}
-    Fs.mkdir({path:"books",directory:Dir.Data,recursive:true}).catch(function(){})
-    .then(function(){return Fs.addListener("progress",function(pr){
-      if(pr&&pr.url===DIWAN3_PART0_URL&&pr.contentLength){BOOK_DL_PROGRESS[file]=Math.min(50,Math.round(pr.bytes/pr.contentLength*50));updateDlBtn(file);}
-      if(pr&&pr.url===DIWAN3_PART1_URL&&pr.contentLength){BOOK_DL_PROGRESS[file]=50+Math.min(50,Math.round(pr.bytes/pr.contentLength*50));updateDlBtn(file);}
-    });}).then(function(h){progressHandle=h;
-      return Fs.downloadFile({path:p0,directory:Dir.Data,url:DIWAN3_PART0_URL,progress:true,recursive:true});
-    }).then(function(){
-      return Fs.downloadFile({path:p1,directory:Dir.Data,url:DIWAN3_PART1_URL,progress:true,recursive:true});
-    }).then(function(){
-      return Promise.all([
-        Fs.getUri({path:p0,directory:Dir.Data}),
-        Fs.getUri({path:p1,directory:Dir.Data}),
-        Fs.getUri({path:dest,directory:Dir.Data})
-      ]).then(function(u){
-        var strip=function(x){return String(x.uri||"").replace(/^file:\/\//,"");};
-        return DD.concatData({parts:[strip(u[0]),strip(u[1])],destAbs:strip(u[2])});
-      });
-    }).then(function(){
-      return Promise.all([
-        Fs.deleteFile({path:p0,directory:Dir.Data}).catch(function(){}),
-        Fs.deleteFile({path:p1,directory:Dir.Data}).catch(function(){})
-      ]);
-    }).then(function(){
-      cleanup();delete BOOK_DL_PROGRESS[file];
-      BOOK_FILES[file]={title:title,sizeMB:sizeMB,storage:"native"};
-      idbPut({id:file,title:title,sizeMB:sizeMB,downloadedAt:Date.now(),storage:"native"}).catch(function(){});
-      toast("اكتمل تحميل الملف الثاني ❖");render();
-    }).catch(function(e){
-      cleanup();delete BOOK_DL_PROGRESS[file];render();
-      toast("تعذّر تحميل الملف الثاني ("+(e&&e.message?e.message:"خطأ غير معروف")+")");
-    });
-    return;
-  }
-  /* الويب: لا دمج في المتصفح — أخبر المستخدم بالطريقة الصحيحة */
-  delete BOOK_DL_PROGRESS[file];render();
-  toast("في نسخة الويب نزّل الجزأين (.000 و .001) من صفحة العنصر على Archive.org");
+  }).then(function(r){
+    if(!r)return; /* QUERY_LOST: مراقب المجلد سيُكمل عند وصول الملف */
+    finishDownloadsBookDownload(file,{title:title,sizeMB:sizeMB,realBytes:DIWAN2_REAL_BYTES,downloadId:r.id,absPath:r.absPath,subFolder:"Data",kind:"diwan2"});
+  }).catch(function(e){
+    failDownloadsBookDownload(file,{title:title,sizeMB:sizeMB,realBytes:DIWAN2_REAL_BYTES},e);
+  });
+  return true;
 }
 function openDownloadsBookSqlite(file){
   /* v1.4: فتح كتاب محفوظ في التنزيلات/ديوان العرب عبر SQLite الأصلي.
-     يحاول أولًا الفتح المباشر بمساره المطلق؛ وإن منعه نظام أندرويد، ينسخ
+     v1.9: يُجرَّب الاسمان معًا (.SQLite.db و .db) في Book ثم الجذر؛ وملف .db
+     يُعاد تسميته إلى .SQLite.db في مكانه أولًا (createNCConnection لا يقبل
+     مسار .db مطلقًا — يفتح قاعدة فارغة خاطئة). وإن منعه نظام أندرويد، ينسخ
      نسخة قراءة إلى ذاكرة التطبيق مرة واحدة ثم يفتحها. */
   var nat=nativeFs();
   if(!nat||!nat.SQLite||!nat.DiwanDownload)return Promise.reject(new Error("no-downloads"));
@@ -1712,6 +1743,15 @@ function openDownloadsBookSqlite(file){
       });
     });
   }
+  function tryOpenMaybeRename(abs){
+    /* مسار .db عادي لا يُفتح مباشرة أبدًا — أعد تسميته أولًا */
+    if(/\.db$/.test(abs)&&!/\.SQLite\.db$/.test(abs)&&nat.DiwanDownload.renameToSQLite){
+      return nat.DiwanDownload.renameToSQLite({absPath:abs}).then(function(r){
+        return tryOpen((r&&r.absPath)||abs.replace(/\.db$/,".SQLite.db"));
+      }).catch(function(){return tryOpen(abs);});
+    }
+    return tryOpen(abs);
+  }
   function copyAndOpen(){
     if(!rec.downloadId)return Promise.reject(new Error("no-download-id"));
     toast("جارٍ تجهيز نسخة للقراءة…");
@@ -1719,13 +1759,268 @@ function openDownloadsBookSqlite(file){
       return openNativeBookSqlite(file);
     });
   }
-  if(rec.absPath)return tryOpen(rec.absPath).catch(function(){return copyAndOpen();});
-  return nat.DiwanDownload.downloadsDir().then(function(r){
-    /* v1.8: بلا مسار محفوظ (كتاب وُجد بالفحص بعد إعادة تثبيت مثلًا) — جرّب
-       مجلد Book أولًا ثم الجذر (ملفات قديمة) */
-    var base=String(r.path||"").replace(/\/$/,"")+"/ديوان العرب/";
-    return tryOpen(base+"Book/"+fname).catch(function(){return tryOpen(base+fname);});
-  }).catch(function(){return copyAndOpen();});
+  function tryBase(base){
+    return tryOpenMaybeRename(base+"Book/"+fname)
+      .catch(function(){return tryOpenMaybeRename(base+"Book/"+file);})
+      .catch(function(){return tryOpenMaybeRename(base+fname);})
+      .catch(function(){return tryOpenMaybeRename(base+file);});
+  }
+  function openFromBase(){
+    return nat.DiwanDownload.downloadsDir().then(function(r){
+      var base=String(r.path||"").replace(/\/$/,"")+"/ديوان العرب/";
+      return tryBase(base);
+    });
+  }
+  if(rec.absPath)return tryOpenMaybeRename(rec.absPath).catch(function(){return openFromBase();}).catch(function(){return copyAndOpen();});
+  return openFromBase().catch(function(){return copyAndOpen();});
+}
+/* ===== v1.9: تفعيل الدواوين الكاملة (فك ضغط .xz + فتح قاعدة SQLite) =====
+   القاعدة تُفك إلى diwan-2-poetry.SQLite.db في مجلد
+   Data — فـ createNCConnection يشترط مسارًا مطلقًا ينتهي بـ .SQLite.db (مسار .db
+   عادي يُفسَّر داخل مجلد قواعد التطبيق ويفتح قاعدة فارغة خاطئة). ملف .xz يبقى
+   حتى ينجح فحص القاعدة، ولا يُحذف أبدًا عند الفشل.
+   v1.9.2: حزمة الكتب (diwan-3-books.db.xz) أُلغيت بقرار من صاحب التطبيق —
+   الدواوين الآن ملف الشعر فقط. */
+var DIWAN_POETRY_DB=null; /* {db, abs} : اتصال أصلي مفتوح */
+function diwanPoetryActive(){try{return localStorage.getItem("diwan-poetry-active")==="1";}catch(e){return false;}}
+function diwanCfg(kind){
+  /* v1.9.2: الدواوين = ملف الشعر فقط. */
+  return {file:"diwan-2-poetry.db.xz",dbFile:"diwan-2-poetry.SQLite.db",dbBytes:DIWAN2_DB_BYTES,xzBytes:DIWAN2_REAL_BYTES,
+      countSql:"SELECT COUNT(*) AS c FROM poems",expect:DIWAN2_POEMS_COUNT,flag:"diwan-poetry-active",absKey:"diwan-poetry-abs",pickKey:"diwan-poetry-pick-uri",unit:"قصيدة"};
+}
+/* v1.9.1: ملفات داتا غير مكتملة — الحجم ≠ الحجم الحقيقي. ملف كهذا لا يُعرض
+   ✅ أبدًا ولا يُحاوَل فك ضغطه؛ يظهر «غير مكتمل — أعد التحميل» مع زر
+   يعيد تحميله من جديد بعد حذف المقطوع. */
+var BOOK_INCOMPLETE={};
+function diwanRealBytes(file){return file==="diwan-2-poetry.db.xz"?DIWAN2_REAL_BYTES:0;}
+function persistIncomplete(){try{localStorage.setItem("diwan-incomplete",JSON.stringify(BOOK_INCOMPLETE));}catch(e){}}
+function loadDiwanIncomplete(){try{var m=JSON.parse(localStorage.getItem("diwan-incomplete")||"{}");Object.keys(m).forEach(function(k){if(k==="diwan-3-books.db.xz")return; /* v1.9.2: حزمة الكتب أُلغيت */ if(m[k]&&m[k].realBytes)BOOK_INCOMPLETE[k]=m[k];});}catch(e){}}
+function markDiwanIncomplete(file,found){
+  var rb=diwanRealBytes(file);
+  BOOK_INCOMPLETE[file]={title:(BOOK_FILES[file]&&BOOK_FILES[file].title)||file,size:(found&&found.size)||0,realBytes:rb,absPath:(found&&found.absPath)||"",subFolder:(found&&found.subFolder)||""};
+  if(BOOK_FILES[file])delete BOOK_FILES[file];
+  idbDel(file).catch(function(){});
+  persistIncomplete();render();
+}
+function clearDiwanIncomplete(file){if(BOOK_INCOMPLETE[file]){delete BOOK_INCOMPLETE[file];persistIncomplete();}}
+/* v1.9.1: حلّ مسار ملف .xz من الفحص الفعلي للمجلد — لا مسار مُصعَّد أبدًا.
+   يبحث في شجرة التنزيلات/ديوان العرب/ كلها (Data ثم Book ثم الجذر) ويُفضّل
+   نسخة مكتملة (الحجم = الحجم الحقيقي)؛ وإن لم توجد مكتملة يرجع أكبر نسخة
+   موجودة ليبلّغ التفعيل عن عدم اكتمالها بدل محاولة فك ضغط مقطوع. */
+function resolveDiwanXz(kind){
+  var cfg=diwanCfg(kind), nat=nativeFs();
+  if(!nat||!nat.DiwanDownload||!nat.DiwanDownload.list)return Promise.reject(new Error("no-native"));
+  return nat.DiwanDownload.list({}).then(function(r){
+    var cands=[];
+    (r.files||[]).forEach(function(f){
+      if(f.name!==cfg.file)return;
+      var sub=(f.absPath||"").indexOf("/Data/")>-1?"Data":((f.absPath||"").indexOf("/Book/")>-1?"Book":"");
+      var rank=sub==="Data"?0:(sub==="Book"?1:2);
+      cands.push({absPath:f.absPath||"",size:f.size||0,subFolder:sub,rank:rank});
+    });
+    if(!cands.length)throw new Error("diwan-not-found:"+cfg.file);
+    cands.sort(function(a,b){var ac=a.size===cfg.xzBytes?0:1,bc=b.size===cfg.xzBytes?0:1;return (ac-bc)||(a.rank-b.rank)||(b.size-a.size);});
+    var best=cands[0];
+    /* v1.9.2: معرّف التنزيل (لقراءة الملف عبر DownloadManager بدل
+       FileInputStream الخام) وURI منتقِ SAF المحفوظ (لملف منسوخ من
+       مدير ملفات) يُمرَّران إلى decompressXz. */
+    var actRec=loadActiveDls()[cfg.file]||{};
+    best.downloadId=actRec.downloadId||0;
+    try{best.pickUri=localStorage.getItem(cfg.pickKey)||"";}catch(e){best.pickUri="";}
+    var rec=BOOK_FILES[cfg.file]||{};
+    if(rec.absPath!==best.absPath||rec.subFolder!==best.subFolder){
+      BOOK_FILES[cfg.file]={title:rec.title||cfg.file,size:best.size,downloadedAt:Date.now(),storage:"downloads",absPath:best.absPath,subFolder:best.subFolder,realBytes:cfg.xzBytes};
+      idbPut({id:cfg.file,title:BOOK_FILES[cfg.file].title,size:best.size,downloadedAt:Date.now(),storage:"downloads",absPath:best.absPath,subFolder:best.subFolder,realBytes:cfg.xzBytes}).catch(function(){});
+    }
+    return best;
+  });
+}
+function diwanOpenDb(kind,destAbs){
+  var nat=nativeFs(), cfg=diwanCfg(kind);
+  if(!nat||!nat.SQLite)return Promise.reject(new Error("no-sqlite"));
+  var prev=DIWAN_POETRY_DB;
+  if(prev&&prev.db){try{prev.db.close().catch(function(){});}catch(e){}}
+  return nat.SQLite.createNCConnection(destAbs,1).then(function(db){
+    return db.open().then(function(){return db;});
+  }).then(function(db){
+    return db.query(cfg.countSql).then(function(r){
+      var total=(r.values&&r.values[0])?Number(r.values[0].c)||0:0;
+      if(!total)throw new Error("empty-db");
+      var conn={db:db,abs:destAbs,total:total};
+      DIWAN_POETRY_DB=conn;
+      try{localStorage.setItem(cfg.flag,"1");localStorage.setItem(cfg.absKey,destAbs);}catch(e){}
+      return conn;
+    });
+  });
+}
+function activateDiwan(kind,xzAbsOpt){
+  var cfg=diwanCfg(kind), nat=nativeFs();
+  if(!nat||!nat.DiwanDownload){
+    toast("التفعيل متاح في تطبيق الهاتف فقط");return Promise.resolve(false);
+  }
+  var DD=nat.DiwanDownload;
+  if(typeof DD.decompressXz!=="function"||typeof DD.freeSpace!=="function"){
+    toast("التفعيل يحتاج نسخة التطبيق 1.9 — حدّث التطبيق أولًا");return Promise.resolve(false);
+  }
+  /* v1.9.1: المسار لا يُصعَّد أبدًا — يُحلّ من الفحص الفعلي (Data/Book/الجذر).
+     مسار ممرَّر (بعد تنزيل أو استعادة) يُتحقق منه أولًا، وإن كان قديمًا
+     يُستبدل بنتيجة الفحص. */
+  var srcP;
+  if(xzAbsOpt){
+    srcP=(typeof DD.statAbs==="function"
+      ?DD.statAbs({absPath:xzAbsOpt}).then(function(r){
+          if(r&&r.exists){
+            /* v1.9.2: المسار الممرَّر أيضًا يحمل معرّف التنزيل وURI
+               منتقِ SAF المحفوظين (للقراءة المسموحة بدل الخام). */
+            var rec2=loadActiveDls()[cfg.file]||{};
+            var pick2="";try{pick2=localStorage.getItem(cfg.pickKey)||"";}catch(e){}
+            return {absPath:xzAbsOpt,size:r.size||0,subFolder:"",downloadId:(rec2.downloadId||0),pickUri:pick2};
+          }
+          throw new Error("stale-path");
+        })
+      :Promise.reject(new Error("no-statAbs"))).catch(function(){return resolveDiwanXz(kind);});
+  }else{
+    srcP=resolveDiwanXz(kind);
+  }
+  return srcP.then(function(found){
+    if(!found||!found.absPath)throw new Error("diwan-not-found:"+cfg.file);
+    /* v1.9.1: فحص الحجم قبل أي فك ضغط — ملف مقطوع لا يُفك أبدًا */
+    if(found.size!==cfg.xzBytes){
+      markDiwanIncomplete(cfg.file,found);
+      throw new Error("incomplete:"+cfg.file+":"+found.size);
+    }
+    return DD.freeSpace({path:found.absPath}).then(function(fr){
+      var usable=Number((fr&&fr.usableBytes)||0);
+      if(usable>0&&usable<cfg.dbBytes){
+        throw new Error("no-space-need-"+Math.round(cfg.dbBytes/1048576)+"-have-"+Math.round(usable/1048576));
+      }
+      return found;
+    });
+  }).then(function(found){
+    var xzAbs=found.absPath;
+    toast("جارٍ فك الضغط… قد يستغرق ذلك بضع دقائق");
+    /* v1.9.1: القاعدة تُفك دائمًا إلى مجلد Data مهما كان موضع .xz (Book/ أو غيره)
+       v1.9.2: يُمرَّر معرّف التنزيل وURI منتقِ SAF إلى decompressXz
+       فيقرأ الملف عبر المسارات المسموحة لا عبر FileInputStream الخام. */
+    return DD.downloadsDir().then(function(dr){
+      var base=String(dr.path||"").replace(/\/$/,"")+"/ديوان العرب/Data/";
+      var destAbs=base+cfg.dbFile;
+      return DD.decompressXz({srcAbs:xzAbs,destAbs:destAbs,expectedBytes:cfg.dbBytes,downloadId:(found.downloadId||0),srcUri:(found.pickUri||"")}).then(function(){
+        return diwanOpenDb(kind,destAbs);
+      }).then(function(conn){
+        clearDiwanIncomplete(cfg.file);
+        toast("✓ تم تفعيل "+cfg.file+" — "+num(conn.total)+" "+cfg.unit+" جاهزة دون إنترنت");
+        render();return true;
+      });
+    });
+  }).catch(function(e){
+    var m=String((e&&e.message)||"");
+    if(/no-space/.test(m)){
+      toast("لا توجد مساحة كافية لفك ضغط الدواوين — حرّر مساحة ثم اضغط «تفعيل» مجددًا");
+    }else if(/diwan-not-found|stale-path|no-native/.test(m)){
+      toast("ملف "+cfg.file+" غير موجود على جهازك — حمّله أولًا من الإعدادات");
+    }else if(/^incomplete:/.test(m)){
+      var sz=Number(m.split(":")[2]||0);
+      toast("ملف "+cfg.file+" غير مكتمل ("+num(Math.round(sz/1048576))+" من "+num(Math.round(cfg.xzBytes/1048576))+" ميجابايت) — احذفه وأعد تحميله من الإعدادات");
+    }else if(/^needs-pick:/.test(m)){
+      /* v1.9.2: الملف وُضع من تطبيق آخر ولا يستطيع التطبيق قراءته —
+         ورقة تسمّي الملف وتعرض اختيار الملف أو إعادة تحميله. */
+      showDiwanPickSheet(kind,cfg.file);
+    }else if(/^not-xz:/.test(m)){
+      toast("ملف "+cfg.file+" ليس ملف ضغط صحيحًا — احذفه وأعد تحميله من الإعدادات");
+    }else if(/^size-mismatch:/.test(m)){
+      toast("ملف "+cfg.file+" فُكّ ضغطه بحجم غير متوقع — أعد المحاولة");
+    }else if(/^cannot-replace:/.test(m)){
+      toast("تعذّر استبدال ملف "+cfg.file+" — احذف النسخة القديمة من مجلد التنزيلات أولًا ثم أعد المحاولة");
+    }else{
+      toast("تعذّر تفعيل "+cfg.file+" ("+m+") — الملف المضغوط محفوظ، أعد المحاولة");
+    }
+    render();return false;
+  });
+}
+function activateDiwan2(xzAbsOpt){return activateDiwan("diwan2",xzAbsOpt);}
+/* v1.9.2: ملف .xz وُضع في التنزيلات من تطبيق آخر (مدير ملفات) فلا
+   يستطيع التطبيق قراءته مباشرة — ورقة تسمّي الملف وتعرض حلين:
+   اختيار الملف بمنتقِ SAF (يمنح النظام إذن قراءة دائمًا) أو إعادة
+   تحميله من داخل التطبيق. */
+function showDiwanPickSheet(kind,file){
+  openSheet('<h3>لا يمكن قراءة ملف الديوان</h3>'
+    +'<p>التطبيق لا يستطيع قراءة ملف <b>'+file+'</b> لأنه وُضع في مجلد التنزيلات من تطبيق آخر. اختر الملف بنفسك ليمنحك النظام إذن قراءته، أو أعد تحميله من داخل التطبيق.</p>'
+    +'<button class="btn solid" style="width:100%;margin:6px 0" onclick="closeSheet();pickDiwanFileAndActivate(\''+kind+'\')">اختر ملف الديوان</button>'
+    +'<button class="btn" style="width:100%;margin:6px 0" onclick="closeSheet();redownloadDiwan(\''+file+'\')">أعد تحميل الملف من التطبيق</button>'
+    +'<button class="btn" style="width:100%;margin:6px 0" onclick="closeSheet()">إلغاء</button>');
+}
+function pickDiwanFileAndActivate(kind){
+  var cfg=diwanCfg(kind), nat=nativeFs();
+  if(!nat||!nat.DiwanDownload||typeof nat.DiwanDownload.pickDiwanFile!=="function"){
+    toast("اختيار الملف يحتاج نسخة التطبيق 1.9.2 — حدّث التطبيق أولًا");return;
+  }
+  return nat.DiwanDownload.pickDiwanFile({}).then(function(r){
+    if(!r||!r.uri)throw new Error("no-uri");
+    try{localStorage.setItem(cfg.pickKey,r.uri);}catch(e){}
+    toast("تم اختيار الملف — جارٍ التفعيل…");
+    return activateDiwan(kind);
+  }).catch(function(e){
+    var m=String((e&&e.message)||"");
+    if(!/cancelled/.test(m))toast("لم يتم اختيار ملف — أعد المحاولة");
+  });
+}
+/* v1.9.1: إعادة تحميل ملف داتا غير مكتمل — يحذف المقطوع أولًا ثم يبدأ
+   تنزيلًا جديدًا كاملًا (للملف الثاني تُفحص الأجزاء بحجمها فتُعاد فقط
+   الناقصة منها، ويُعاد الدمج). */
+function redownloadDiwan(file){
+  var inc=BOOK_INCOMPLETE[file]||{};
+  var nat=nativeFs(), DD=(nat&&nat.DiwanDownload)?nat.DiwanDownload:null;
+  toast("جارٍ حذف الملف غير المكتمل وإعادة تحميله…");
+  var jobs=[];
+  if(DD&&DD.deleteFile){
+    ["Book","Data",""].forEach(function(sub){
+      jobs.push(DD.deleteFile({fileName:file,subFolder:sub}).catch(function(){}));
+    });
+  }
+  return Promise.all(jobs).then(function(){
+    delete BOOK_INCOMPLETE[file];persistIncomplete();
+    if(BOOK_FILES[file]){delete BOOK_FILES[file];idbDel(file).catch(function(){});}
+    delActiveDl(file);
+    if(file==="diwan-2-poetry.db.xz")startDiwan2Download("دواوين الشعر الكاملة — الملف الأول",150);
+    render();
+  });
+}
+/* v1.9: عند الإقلاع — إن وُجد ملف .SQLite.db في Data يُعاد فتحه ويُستعاد التفعيل
+   دون إعادة فك الضغط؛ وإن وُجد .xz فقط بلا .db يبقى «بانتظار التفعيل». لا
+   تنزيل تلقائي أبدًا عند الإقلاع. */
+function restoreDiwanConnections(){
+  var nat=nativeFs();
+  if(!nat||!nat.DiwanDownload||!nat.SQLite||!nat.DiwanDownload.stat)return Promise.resolve(false);
+  var DD=nat.DiwanDownload;
+  return Promise.all(["diwan2"].map(function(kind){
+    var cfg=diwanCfg(kind);
+    return DD.stat({fileName:cfg.dbFile,subFolder:"Data"}).then(function(r){
+      if(!(r&&r.exists)){
+        try{localStorage.removeItem(cfg.flag);}catch(e){}
+        return false;
+      }
+      var abs=(r&&r.absPath)||"";
+      if(!abs){try{abs=localStorage.getItem(cfg.absKey)||"";}catch(e){}}
+      if(!abs){
+        /* v1.9.1: القاعدة قد تكون في Data أو في Book (تفعيل v1.9 من .xz في Book/) */
+        return DD.stat({fileName:cfg.dbFile,subFolder:"Book"}).then(function(r2){
+          if(!(r2&&r2.exists)){try{localStorage.removeItem(cfg.flag);}catch(e){}return false;}
+          return diwanOpenDb(kind,(r2&&r2.absPath)||"").then(function(){return true;});
+        }).catch(function(){return false;});
+      }
+      return diwanOpenDb(kind,abs).then(function(){return true;}).catch(function(){return false;});
+    }).catch(function(){return false;});
+  })).then(function(ok){
+    if(ok[0])render();
+    return ok[0];
+  });
+}
+/* استعلام على قاعدة الديوان المفعّلة — يرفض إن لم تكن مفعّلة */
+function diwanQuery(kind,sql,params){
+  var conn=DIWAN_POETRY_DB;
+  if(!conn||!conn.db)return Promise.reject(new Error("diwan-not-active"));
+  return conn.db.query(sql,params||[]).then(function(r){return r.values||[];});
 }
 function openNativeBookFile(file){
   /* قراءة ملف كتاب محفوظ أصليًا وإرجاع ArrayBuffer لعرضه في قارئ sql.js — دون اختيار ملف.
@@ -1842,7 +2137,17 @@ function bookDlBtn(file,url,title,sizeMB,label){
      («✓ تم التحميل» أو ملاحظة «نُزّل إلى التنزيلات») فلا يوضع بجانب الزر أبدًا؛
      بل يرسمه bookDlStatus() سطرًا مستقلًا كامل العرض تحت صف العنوان/الزر. */
   var done=BOOK_FILES[file];
+  /* v1.9.1: ملف داتا غير مكتمل لا يُعرض ✅ أبدًا — زر «أعد التحميل» بدلًا منه */
+  if(BOOK_INCOMPLETE[file]){
+    return '<button class="btn solid book-dl-btn" data-redownload="'+esc(file)+'">⬇ أعد التحميل</button>';
+  }
   if(done){
+    /* v1.9: ملفا الداتا (.xz) لا يُعرضان أبدًا — زر معطَّل بعلامة ✅، والتفعيل
+       زر مستقل يرسمه bookDlStatus. الكتب تحتفظ بسلوك «عرض». */
+    if(/\.xz$/.test(file)){
+      var act=diwanPoetryActive();
+      return '<button class="btn solid book-dl-btn" disabled>✅ '+(act?"مفعّل":"تم التحميل")+'</button>';
+    }
     return '<button class="btn solid book-dl-btn" data-bookview="'+esc(file)+'">عرض</button>';
   }
   if(BOOK_PENDING[file]){
@@ -1862,7 +2167,20 @@ function bookDlStatus(file,short){
      على سطر أو سطرين ولا يتداخل مع أي شيء. بلا حجم مكرر: الحجم يظهر مرة واحدة
      فقط في سطر المؤلف/الحجم في البطاقة. النسخة المختصرة (short) لبطاقات الشبكة الضيقة. */
   var done=BOOK_FILES[file];
-  if(done){return '<div class="book-status">✓ تم التحميل</div>';}
+  /* v1.9.1: ملف داتا غير مكتمل — سطر تحذير بالحجم الفعلي بدل «✓ تم التحميل» */
+  if(BOOK_INCOMPLETE[file]){
+    var inc=BOOK_INCOMPLETE[file];
+    return '<div class="book-status">⚠ غير مكتمل — '+num(Math.round((inc.size||0)/1048576))+' من '+num(Math.round(inc.realBytes/1048576))+' ميجابايت — اضغط «أعد التحميل»</div>';
+  }
+  if(done){
+    if(/\.xz$/.test(file)){
+      var act2=diwanPoetryActive();
+      if(act2)return '<div class="book-status">✓ تم التحميل والتفعيل</div>';
+      return '<div class="book-status">✓ تم التحميل — بانتظار التفعيل</div>'
+        +'<div class="actions" style="margin-top:6px"><button class="btn solid" data-activate="diwan2">تفعيل</button></div>';
+    }
+    return '<div class="book-status">✓ تم التحميل</div>';
+  }
   if(BOOK_PENDING[file]){
     return '<div class="book-status">'+(short?'نُزّل إلى التنزيلات — اختر الملف من «عرض»':'نُزّل إلى التنزيلات — اضغط «عرض» واختر الملف مرة واحدة')+'</div>';
   }
@@ -1873,7 +2191,8 @@ function updateDlBtn(file){
   var pc=Math.round(BOOK_DL_PROGRESS[file]||0);
   document.querySelectorAll('[data-bookdl="'+file+'"]').forEach(function(b){
     b.classList.add("dl-btn");b.classList.add("book-dl-btn");b.disabled=true;
-    b.innerHTML='<i class="dl-fill" style="width:'+pc+'%"></i><span class="dl-label">جارٍ التحميل '+num(pc)+'٪</span>';
+    var label="جارٍ التحميل "+num(pc)+"٪";
+    b.innerHTML='<i class="dl-fill" style="width:'+pc+'%"></i><span class="dl-label">'+label+'</span>';
   });
 }
 function triggerHiddenDownload(file,url,title,sizeMB){
@@ -1924,7 +2243,7 @@ function startBookDownload(file,url,title,sizeMB,force){
       toast("التحميل عبر الواي فاي فقط مفعّل — «"+title+"» بانتظار الواي فاي");return;
     }
     delete BOOK_QUEUED[file];
-    if(file==="diwan-3-books.db.xz"){startDiwan3Download(title,sizeMB);return;}
+    if(file==="diwan-2-poetry.db.xz"&&nativeFs()&&state.bookStorage==="downloads"&&window.DiwanNative.DiwanDownload){startDiwan2Download(title,sizeMB);return;}
   if(nativeFs()&&state.bookStorage==="downloads"&&window.DiwanNative.DiwanDownload){startDownloadsBookDownload(file,url,title,sizeMB);return;}
   if(nativeFs()){ startNativeBookDownload(file,url,title,sizeMB); return; }
   if(state.bookStorage==="downloads"){triggerHiddenDownload(file,url,title,sizeMB);return;}
@@ -1987,9 +2306,22 @@ function deleteBookFile(file){
     /* v1.8: الملف قد يكون في مجلد Book (الجديد) أو في الجذر (قديم) — احذف من
        موضعه المعروف من مساره، وإن غاب المسار احذف من الموضعين */
     if(_nat.DiwanDownload.deleteFile){
-      var _sub=(_rec.absPath||"").indexOf("/Book/")>-1?"Book":"";
-      _nat.DiwanDownload.deleteFile({fileName:nativeBookFile(file),subFolder:_sub}).catch(function(){});
-      if(!_rec.absPath)_nat.DiwanDownload.deleteFile({fileName:nativeBookFile(file),subFolder:"Book"}).catch(function(){});
+      /* v1.9: احذف الاسمين (.SQLite.db و .db) من المواضع الثلاثة — Book والجذر وData */
+      ["Book","","Data"].forEach(function(_sub){
+        _nat.DiwanDownload.deleteFile({fileName:nativeBookFile(file),subFolder:_sub}).catch(function(){});
+        _nat.DiwanDownload.deleteFile({fileName:file,subFolder:_sub}).catch(function(){});
+      });
+    }
+  }
+  /* v1.9: حذف ملف داتا يحذف أيضًا قاعدته المفعّلة ويُلغي التفعيل */
+  if(/^diwan-2-/.test(file)){
+    var _kind="diwan2", _cfg=diwanCfg(_kind);
+    var _conn=DIWAN_POETRY_DB;
+    if(_conn&&_conn.db){try{_conn.db.close().catch(function(){});}catch(e){}}
+    DIWAN_POETRY_DB=null;
+    try{localStorage.removeItem(_cfg.flag);localStorage.removeItem(_cfg.absKey);}catch(e){}
+    if(_nat&&_nat.DiwanDownload&&_nat.DiwanDownload.deleteFile){
+      _nat.DiwanDownload.deleteFile({fileName:_cfg.dbFile,subFolder:"Data"}).catch(function(){});
     }
   }
   if(_nat){
@@ -2232,6 +2564,46 @@ function catCurrentList(from,to){
   else return null;
   return {rows:rows,total:total};
 }
+/* v1.9.2: توسيط الشريحة الفرعية المحددة في شريط التصنيفات السفلي — في كل
+   التبويبات (العصور/البلدان/القافية/البحور). الحركة أنيميشنية سلسة مخففة
+   (behavior:'smooth' + scroll-behavior:smooth في CSS) لا قفزة فورية، وتمييز
+   الشريحة ينتقل بسلاسة عبر transition على .chip. يُستدعى بعد كل render()
+   لصفحة التصنيفات؛ وإن لم تكن هناك شريحة محددة (العرض الكامل) لا يفعل شيئًا.
+   التوسيط يدوي بحساب scrollLeft على حاوية الشرائح نفسها — لا scrollIntoView
+   أبدًا: فـ scrollIntoView كان يمرّر الصفحة كلها إلى أسفلها، لأن أثناء حركة
+   الظهور (.fade, transform) يكون الشريط السفلي داخل تدفق الصفحة (لا مثبّتًا
+   على الشاشة) فيسحبه التمرير معه. التمرير هنا على الحاوية فقط فلا تتحرك
+   الصفحة أبدًا. والمساحتان الطرفيتان (200px) تُكبَّران قبل القياس لتوسيط
+   أول شريحة وآخر شريحة أيضًا — وتُصفَّران تلقائيًا عند كل render() جديد لأن
+   العنصر نفسه يُستبدل.
+   التوسيط مؤجَّل 350ms إلى ما بعد حركة الظهور (.fade, 300ms): فأثناءها يكون
+   الشريط داخل تدفق الصفحة فيبدأ من x=28 لا x=12، فيخطئ الحساب الفوري الهدف
+   بمقدار 16px (حشوة .wrap) وقد تقطع الحركةُ التمريرَ السلس في منتصفه؛ وبعد
+   انتهائها تكون الهندسة مستقرة فيُحسب الهدف بدقة ويكتمل التمرير. */
+var centerChipTimer=null;
+function centerActiveCatChip(){
+  if(centerChipTimer){clearTimeout(centerChipTimer);centerChipTimer=null;}
+  var bar0=document.querySelector(".cat-chips-bar .chips");
+  if(!bar0||!bar0.querySelector(".chip.on"))return;
+  centerChipTimer=setTimeout(function(){
+    centerChipTimer=null;
+    var bar=document.querySelector(".cat-chips-bar .chips");
+    if(!bar)return;
+    var on=bar.querySelector(".chip.on");
+    if(!on)return;
+    try{
+      var END_PAD=200;
+      bar.style.setProperty("--chip-pad-before",END_PAD+"px");
+      bar.style.setProperty("--chip-pad-after",END_PAD+"px");
+      var br=bar.getBoundingClientRect(), r=on.getBoundingClientRect();
+      var target=bar.scrollLeft-((br.left+br.width/2)-(r.left+r.width/2));
+      var min=-(bar.scrollWidth-bar.clientWidth);
+      if(target<min)target=min;
+      if(target>0)target=0;
+      bar.scrollTo({left:target,behavior:"smooth"});
+    }catch(e){}
+  },350);
+}
 function viewBrowse(arg){
   var parts=String(arg||"eras").split("|"),tab=parts[0],sel=(parts.length>1&&parts[1]!=="")?parts[1]:null;
   var key=tab+"|"+(sel||"")+"|"+(catGender.M?"M":"")+(catGender.F?"F":"");
@@ -2242,7 +2614,9 @@ function viewBrowse(arg){
     var agg=catAgg();
     var pool=agg.pool;
     var eras=ERA_ORDER.filter(function(e){return CLASS_ERAS[e];});
-    chips='<div class="chips">'+catChip("eras","","كل العصور",num(pool.length)+" شاعر",!sel)
+    /* v1.9.2: شريحة «كل العصور» أُلغيت — والعودة إلى القائمة الكاملة تكون بإعادة
+       النقر على العصر النشط (انظر معالج data-catfilter أدناه). */
+    chips='<div class="chips">'
       +eras.map(function(e){
           var ep=agg.eras[e]||{poets:0,poems:0,verses:0};
           return catChip("eras",e,e,num(ep.poets)+" شاعر · "+num(ep.poems)+" قصيدة",sel===e);
@@ -2305,22 +2679,150 @@ function viewList(arg){
   var tab={era:"eras",country:"countries",qafiya:"qafiya",meter:"meters"}[kind]||"eras";
   return viewBrowse(tab+"|"+val);
 }
+/* ===== v1.9: قصائد الديوان الكامل من قاعدة الشعر المفعّلة =====
+   معرّفات قصائد القاعدة تُسبق بـ "db:" في المسارات والمفضلة حتى لا تتصادم
+   مع معرّفات قصائد العيّنة المضمّنة. البحر «غير محدد» دائمًا لقصائد القاعدة
+   (لا عمود للبحر في جدول poems — لا نخمّن أبدًا)؛ والقافية من عمود ruy. */
+function dbPoemRow(r,poetName){
+  var title=r.title||r.first_line||"";
+  return '<div class="row-card" role="button" tabindex="0" data-go="dbpoem:'+r.id+'">'
+   +'<div class="grow"><h3>'+esc(title)+'</h3>'
+   +'<div class="sub">'+esc(poetName||"")+' · بحر غير محدد · قافية '+esc(r.ruy||"")+'</div>'
+   +'<div class="first">'+esc(r.first_line||"")+'</div></div>'
+   +'<button class="heart-btn'+(isFav("db:"+r.id)?" on":"")+'" data-fav="db:'+r.id+'" aria-label="المفضلة">'+ICONS.heart+'</button></div>';
+}
+function viewDbPoem(id){
+  var numId=String(id||"").replace(/^db:/,"");
+  var cached=DB_POEM_CACHE["db:"+numId];
+  if(cached)return viewPoemPage(cached);
+  setTimeout(function(){loadDbPoemIntoView(numId);},30);
+  return pageHead("قراءة القصيدة","جارٍ تحميل القصيدة من الديوان الكامل…")
+    +'<p class="hint">جارٍ تحميل القصيدة…</p>';
+}
+function loadDbPoemIntoView(numId){
+  if(route.view!=="dbpoem"||String(route.arg)!==String(numId))return;
+  diwanQuery("diwan2","SELECT id,poet_id,title,first_line,ruy FROM poems WHERE id=?",[Number(numId)]).then(function(rows){
+    if(!rows.length)throw new Error("no-poem");
+    var r=rows[0];
+    return diwanQuery("diwan2","SELECT id,name,era,country FROM poets WHERE id=?",[r.poet_id]).then(function(pr){
+      var pn=pr[0]||{name:"",era:"",country:""};
+      DB_POET_CACHE["dbpoet:"+r.poet_id]={id:"dbpoet:"+r.poet_id,name:pn.name||"",era:pn.era||"",countries:pn.country?[pn.country]:[],years:"",bio:""};
+      return diwanQuery("diwan2","SELECT hemistich1,hemistich2 FROM verses WHERE poem_id=? ORDER BY position",[r.id]).then(function(vs){
+        var pm={id:"db:"+r.id,poet:"dbpoet:"+r.poet_id,title:(r.title||r.first_line||""),topic:(r.first_line||r.title||""),meter:"غير محدد",qafiya:r.ruy||"",
+          verses:vs.map(function(v){return [v.hemistich1||"",v.hemistich2||""];})};
+        DB_POEM_CACHE[pm.id]=pm;
+        if(route.view==="dbpoem"&&String(route.arg)===String(numId)){
+          $("#app").innerHTML='<div class="fade">'+viewPoemPage(pm)+'</div>';
+          bindView();
+        }
+        return pm;
+      });
+    });
+  }).catch(function(){
+    if(route.view==="dbpoem"){
+      $("#app").innerHTML='<div class="fade">'+pageHead("تعذّر فتح القصيدة","")
+        +'<p class="hint">تعذّرت قراءة القصيدة من الديوان الكامل — تأكد من التفعيل وأعد المحاولة.</p>'
+        +'<div class="actions"><button class="btn" data-back>رجوع</button></div></div>';
+      bindView();
+    }
+  });
+}
+/* قصائد شاعر من الديوان الكامل — 50 قصيدة في كل صفحة، مع زر «عرض المزيد» */
+function loadDbPoetPoems(name,offset,pid,total){
+  offset=offset||0;
+  var box=document.getElementById("dbPoems");
+  if(!box&&offset===0)return;
+  function renderPage(pid2,total2,pms,off){
+    var b2=document.getElementById("dbPoems");if(!b2)return;
+    var rowsHtml=pms.map(function(r){return dbPoemRow(r,name);}).join("");
+    if(off===0){
+      b2.innerHTML='<div class="list" id="dbPoemsList">'+rowsHtml+'</div>'
+        +(total2>50?'<div class="actions" style="margin-top:14px"><button class="btn solid" data-dbmore="'+pid2+':50:'+total2+'">عرض المزيد ('+num(total2-50)+' متبقية)</button></div>':"")
+        +'<p class="hint">'+num(total2)+' قصيدة في الديوان الكامل</p>';
+    }else{
+      var list=document.getElementById("dbPoemsList");
+      if(list)list.insertAdjacentHTML("beforeend",rowsHtml);
+      var btn=document.querySelector('[data-dbmore]');
+      if(btn){
+        if(off+pms.length>=total2){var w=btn.closest(".actions");if(w)w.remove();}
+        else{btn.setAttribute("data-dbmore",pid2+":"+(off+pms.length)+":"+total2);btn.textContent="عرض المزيد ("+num(total2-off-pms.length)+" متبقية)";}
+      }
+    }
+    bindDynamic(b2);
+  }
+  function loadPage(pid2,total2,off){
+    return diwanQuery("diwan2","SELECT id,title,first_line,ruy FROM poems WHERE poet_id=? ORDER BY id LIMIT 50 OFFSET ?",[pid2,off]).then(function(pms){
+      renderPage(pid2,total2,pms,off);
+    });
+  }
+  if(pid){loadPage(pid,total||0,offset).catch(function(){if(box)box.innerHTML='<p class="hint">تعذّر تحميل قصائد الديوان الكامل.</p>';});return;}
+  diwanQuery("diwan2","SELECT id FROM poets WHERE name_normalized=? LIMIT 1",[norm(name)]).then(function(rows){
+    if(rows.length)return rows;
+    return diwanQuery("diwan2","SELECT id FROM poets WHERE name=? LIMIT 1",[name]);
+  }).then(function(rows){
+    if(!rows.length){if(box)box.innerHTML='<p class="hint">لم تُطابق قصائد هذا الشاعر في الديوان الكامل.</p>';return;}
+    var pid2=rows[0].id;
+    return diwanQuery("diwan2","SELECT COUNT(*) AS c FROM poems WHERE poet_id=?",[pid2]).then(function(cr){
+      var total2=(cr[0]&&cr[0].c)||0;
+      return loadPage(pid2,total2,0);
+    });
+  }).catch(function(){if(box)box.innerHTML='<p class="hint">تعذّر تحميل قصائد الديوان الكامل.</p>';});
+}
+/* بحث FTS في الديوان الكامل — يُملأ حاويته بعد عرض نتائج العيّنة */
+function runDbSearch(nq){
+  var box=document.getElementById("dbSearchResults");if(!box)return;
+  if(!DIWAN_POETRY_DB){box.innerHTML="";return;}
+  var terms=String(nq||"").split(/\s+/).filter(Boolean).map(function(w){return '"'+w.replace(/"/g,"")+'"*';});
+  if(!terms.length){box.innerHTML="";return;}
+  var match=terms.join(" AND ");
+  diwanQuery("diwan2","SELECT DISTINCT poem_id AS pid FROM verses_fts WHERE verses_fts MATCH ? LIMIT 50",[match]).then(function(rows){
+    var inp=document.getElementById("searchInput");
+    if(inp&&norm(inp.value)!==nq)return; /* بحث أحدث كُتب أثناء الانتظار */
+    var ids=rows.map(function(r){return Number(r.pid);}).filter(function(x){return x>0;});
+    if(!ids.length){box.innerHTML='<p class="hint">لا نتائج في الديوان الكامل.</p>';return;}
+    var ph=ids.map(function(){return "?";}).join(",");
+    return diwanQuery("diwan2","SELECT id,poet_id,title,first_line,ruy FROM poems WHERE id IN ("+ph+")",ids).then(function(pms){
+      var pids=[];pms.forEach(function(r){if(pids.indexOf(r.poet_id)<0)pids.push(r.poet_id);});
+      var ph2=pids.map(function(){return "?";}).join(",");
+      return diwanQuery("diwan2","SELECT id,name FROM poets WHERE id IN ("+ph2+")",pids).then(function(ps){
+        var names={};ps.forEach(function(x){names[x.id]=x.name;});
+        box.innerHTML='<div class="list">'+pms.map(function(r){return dbPoemRow(r,names[r.poet_id]);}).join("")+'</div>';
+        bindDynamic(box);
+      });
+    });
+  }).catch(function(){if(box)box.innerHTML='<p class="hint">تعذّر البحث في الديوان الكامل.</p>';});
+}
 function viewPoet(id){
   var p=poet(id);if(!p)return viewHome();
   var poems=poemsOf(id);
-  return pageHead(p.name,"العصر "+p.era+" · "+p.countries.join("، ")+" · "+p.years)
+  var head=pageHead(p.name,"العصر "+p.era+" · "+p.countries.join("، ")+" · "+p.years)
    +'<div class="bio">'+avatarArtHtml(p)
    +'<p>'+esc(p.bio)+'</p><div><span class="tag">'+esc(p.era)+'</span>'
    +p.countries.map(function(c){return '<span class="tag">'+esc(c)+'</span>';}).join("")
-   +'<span class="tag">'+num(poems.length)+' قصائد في العيّنة</span></div></div>'
+   +'<span class="tag">'+(diwanPoetryActive()?"الديوان الكامل مفعّل":num(poems.length)+" قصائد في العيّنة")+'</span></div></div>';
+  /* v1.9: عند التفعيل تُخفى العيّنة والملاحظة وزر الإعدادات، وتُعرض قصائد
+     الديوان الكامل من القاعدة بدلًا منها */
+  if(diwanPoetryActive()){
+    setTimeout(function(){loadDbPoetPoems(p.name);},30);
+    return head
+     +'<div class="note">✓ الدواوين الكاملة مفعّلة — القراءة دون إنترنت</div>'
+     +secTitle("من قصائده — الديوان الكامل")
+     +'<div id="dbPoems"><p class="hint">جارٍ تحميل قصائد '+esc(p.name)+' من الديوان الكامل…</p></div>'
+     /* v1.9.2: زر الرجوع نفسه الموجود في viewPoetAll — كان فرع التفعيل هنا بلا زر رجوع أسفل الصفحة */
+     +'<div class="actions" style="margin-top:14px"><button class="btn" data-nav="poets">رجوع إلى الشعراء</button></div>';
+  }
+  return head
    +secTitle("من قصائده")
    +'<div class="list">'+poems.map(poemRow).join("")+'</div>'
    +dlDiwanHtml(p);
 }
 function viewPoem(id){
   var pm=poem(id);if(!pm)return viewHome();
+  return viewPoemPage(pm);
+}
+function viewPoemPage(pm){
   if(selectedVerse.poem!==pm.id)selectedVerse={poem:pm.id,index:0};
-  var p=poet(pm.poet);
+  var p=poet(pm.poet);if(!p)return viewHome();
   return pageHead("قراءة القصيدة",pm.topic+" · بحر "+pm.meter+" · قافية "+pm.qafiya)+resumeScrollHtml(pm)
    +frameHtml(pm,"❖ "+pm.topic+" ❖",poemActions(pm),true)
    +'<div class="note" style="margin-top:18px">التلاوة الصوتية هنا تجريبية آلية بصوت متصفحك، والتلاوة البشرية المسجّلة تأتي في النسخة الكاملة.<br>شرح الكلمات من قاموس صغير لأصعب كلمات قصائد العيّنة، والقاموس الكامل يأتي مع الداتا الكاملة.</div>'
@@ -2519,9 +3021,7 @@ function viewSettings(){
   /* تحميل دواوين الشعر كاملة — v1.4: زرّان فقط، بلا تعليمات وبلا زر Archive */
   var diwansInner='<div class="dl-mini-row"><div class="grow"><b>الملف الأول — نص الشعر</b><span>diwan-2-poetry.db.xz · ١٥٠ ميجابايت · ١١٧٬٠٨٨ قصيدة</span></div>'
    +'<div class="dl-actions">'+bookDlBtn("diwan-2-poetry.db.xz","https://archive.org/download/aldiwan-al-sheri-data-2026/diwan-2-poetry.db.xz","دواوين الشعر الكاملة — الملف الأول",150,"تحميل الملف الأول")+'</div></div>'
-   +'<div class="dl-mini-row"><div class="grow"><b>الملف الثاني — نص الكتب</b><span>diwan-3-books.db.xz · ٤٩٧ ميجابايت · ٢٧٥ كتابًا (جزآن يُدمجان تلقائيًا)</span></div>'
-   +'<div class="dl-actions">'+bookDlBtn("diwan-3-books.db.xz",DIWAN3_PART0_URL,"دواوين الشعر الكاملة — الملف الثاني",497,"تحميل الملف الثاني")+'</div></div>'
-   +bookDlStatus("diwan-2-poetry.db.xz")+bookDlStatus("diwan-3-books.db.xz");
+   +bookDlStatus("diwan-2-poetry.db.xz");
   /* التحميل عبر الواي فاي فقط */
   var wifiInner='<div class="switch-row"><div class="grow"><b>التحميل عبر الواي فاي فقط</b>'
    +'<p class="hint" style="margin:4px 0 0">عند تفعيله، تنتظر التحميلات الاتصال بشبكة واي فاي، ويمكنك تحميل أي عنصر رغم ذلك مرة واحدة من زر «تحميل رغم ذلك».</p></div>'
@@ -2607,8 +3107,8 @@ function viewInstructions(){
   return pageHead("التعليمات","كيف تستخدم ديوان العرب خطوة بخطوة")
    +sec("تحميل الكتب",'<p>الكتب تُحمَّل صامتة داخل التطبيق دون فتح موقع Archive.org، ويظهر مؤشر الملء على زر «تحميل» نفسه — وبعد اكتمال التحميل يتحول الزر إلى «عرض» لقراءة الكتاب، ولا يُعاد تحميله أبدًا عند الضغط عليه مرة أخرى. الكتب المحمَّلة تتصدّر قائمة الكتب.</p>'
     +'<p>قبل التحميل يمكنك معاينة محتوى العيّنة — أول قصيدتين من الكتاب — من صفحة الكتاب نفسه.</p>')
-   +sec("تحميل دواوين الشعر كاملة",'<p>من الإعدادات يمكنك تحميل ملفين كاملين:</p><ul><li><b>الملف الأول — نص الشعر (١٥٠ ميجابايت):</b> النص الشعري الكامل، ١١٧٬٠٨٨ قصيدة.</li><li><b>الملف الثاني — نص الكتب (٤٩٧ ميجابايت):</b> النص الكامل لكتب الأدب، ٢٧٥ كتابًا. الملف مقسوم جزأين على Archive.org، ويُنزَّلان ثم يُدمجان تلقائيًا في ملف واحد.</li></ul>'
-    +'<p>الملفان مضغوطان (.xz) — لا يُقرآن داخل المتصفح؛ وبعد اكتمال التحميل يتحول الزر إلى «عرض» فيفتح التصنيفات والدواوين.</p>')
+   +sec("تحميل دواوين الشعر كاملة",'<p>من الإعدادات يمكنك تحميل ملف الشعر الكامل (١٥٠ ميجابايت): النص الشعري الكامل، ١١٧٬٠٨٨ قصيدة.</p>'
+    +'<p>الملف مضغوط (.xz) — لا يُقرأ داخل المتصفح؛ وبعد اكتمال التحميل اضغط «تفعيل» ليُفك ضغطه وتُفتح القاعدة دون إنترنت، فتظهر القصائد الكاملة والتصنيفات بأعدادها الحقيقية.</p>')
    +sec("مكان حفظ الكتب",'<p>من الإعدادات اختر أين تُحفظ الكتب المحمَّلة:</p><ul><li><b>ذاكرة التطبيق (افتراضي):</b> تُحفظ الكتب داخل التطبيق وتُفتح دون إنترنت، لكنها تُفقد إن حُذف التطبيق وتحتاج إعادة تنزيل.</li><li><b>مجلد التنزيلات:</b> يُنزَّل الملف إلى مجلد «ديوان العرب/Book» داخل التنزيلات في هاتفك، وتجده هناك باسمه، ويُفتح مباشرة من زر «عرض». كتب هذا المجلد تبقى على هاتفك حتى بعد حذف التطبيق، ويكتشفها التطبيق من جديد بعد إعادة التثبيت دون إعادة تنزيل.</li><li><b>اختيار مجلد…:</b> متاح فقط في متصفح سطح المكتب الذي يدعم اختيار المجلدات.</li></ul>')
    +sec("القراءة والاستئناف",'<p>عندما تعود إلى قصيدة أو كتاب كنت تقرؤه، تظهر بطاقة «متابعة القراءة» — اضغطها للقفز إلى حيث توقفت، ثم تختفي البطاقة.</p>'
     +'<p>صفحات الكتاب تعرض ٥٠ سطرًا في كل صفحة؛ اضغط «التالي» لمتابعة القراءة. وللبحث عن كلمة أو عبارة داخل الكتاب اضغط زر «بحث في الكتاب» أعلى صفحة القراءة، ثم اضغط أي نتيجة للانتقال إلى صفحتها.</p>')
@@ -2687,27 +3187,175 @@ function searchBookText(file,q){
    كان الحفظ يمر عبر ورقة المشاركة فيبدو كمنتقِ فتح ملف. الآن: نافذة حفظ
    النظام بمجلدات + حقل اسم ملف أسفل الصفحة، وإن تعذّر فحفظ مباشر في
    التنزيلات/ديوان العرب/ باسم مؤرخ. */
-function backupFileName(){
+function backupFileName(ext){
   var d=new Date();
   function p2(n){return (n<10?"0":"")+n;}
-  return "diwan-al-arab-backup-"+d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+".json";
+  return "diwan-al-arab-backup-"+d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+(ext||".json");
 }
-function saveBackupNative(){
-  var name=backupFileName();
-  var data=JSON.stringify(state,null,2);
+/* v1.9: مهلة 60 ثانية حول وعود البلجن — تستعمل withTimeout الموجودة أصلًا في الملف (تنتهي المهلة بخطأ «timeout») */
+function saveBackupNative(dataObj,fileName){
+  var name=fileName||backupFileName();
+  var data=JSON.stringify(dataObj||state,null,2);
   var nat=nativeFs();
   if(nat&&nat.DiwanDownload&&nat.DiwanDownload.createSaveDocument){
     toast("اختر مجلد الحفظ واسم الملف…");
-    return nat.DiwanDownload.createSaveDocument({fileName:name,mimeType:"application/json",data:b64encodeUtf8(data)}).then(function(r){
+    return withTimeout(nat.DiwanDownload.createSaveDocument({fileName:name,mimeType:"application/json",data:b64encodeUtf8(data)}),60000,"timeout").then(function(r){
       toast("حُفظت النسخة الاحتياطية: "+(r.displayPath||name));
     }).catch(function(e){
       var m=String((e&&e.message)||"");
       if(/cancel|abort/i.test(m)){toast("أُلغي حفظ النسخة الاحتياطية");return;}
+      if(/timeout/.test(m)){toast("تعذّر حفظ النسخة الاحتياطية — لم يرد نظام الحفظ (انتهت المهلة)");return;}
       saveBackupDirectFallback(name,data);
     });
   }
   if(nat)return saveBackupDirectFallback(name,data);
   webDownloadBlob(new Blob([data],{type:"application/json"}),name,"نُزّلت النسخة الاحتياطية ❖");
+}
+/* ===== v1.9: النسخة الاحتياطية الانتقائية — ورقة خيارات قبل الحفظ =====
+   v1.9.2: «الدواوين» الآن ملف الشعر فقط (diwan-2-poetry.db.xz،
+   150,493,892 بايت) — بند مستقل يُضمَّن في ملف zip مع state.json عبر
+   DD.createBackupDocument؛ وبدونه تُحفظ نسخة .json عادية. حزمة الكتب
+   (diwan-3-books.db.xz) أُلغيت بقرار من صاحب التطبيق. أما «الكتب»
+   الفردية (book_XX.db) فلا تدخل النسخة كاملة أبدًا — سجلها فقط إن
+   اختاره المستخدم. بناء الـzip يحتاج مساحة مؤقتة في التخزين الداخلي
+   بقدر الملف المضمَّن — تُعرض المساحة المطلوبة في الورقة، ويرفض
+   البلجن البناء برسالة صريحة إن لم تكفِ المساحة.
+   لا تُحذف الملفات الأصلية أبدًا. */
+function openBackupSheet(){
+  var rec2=BOOK_FILES["diwan-2-poetry.db.xz"];
+  var hasDiwan2=!!rec2;
+  function chk(id,label,sub,checked,disabled){
+    return '<label class="fld" style="display:flex;gap:10px;align-items:flex-start;margin:10px 0">'
+      +'<input type="checkbox" id="'+id+'"'+(checked?" checked":"")+(disabled?" disabled":"")+' style="width:20px;height:20px;margin-top:2px">'
+      +'<span><b>'+label+'</b>'+(sub?'<br><small class="hint" style="display:block;margin:2px 0 0">'+sub+'</small>':"")+'</span></label>';
+  }
+  openSheet('<h3>حفظ نسخة احتياطية</h3>'
+    +'<p class="hint">اختر ما تُضمّنه النسخة — تُستعاد الأقسام المختارة فقط، ويبقى الباقي كما هو.</p>'
+    +chk("bk-diwan2","ملف الشعر (diwan-2-poetry.db.xz — 150 ميجابايت)",hasDiwan2?"يُحفظ داخل ملف zip مع النسخة، فلا يُعاد تنزيله أبدًا":"غير منزّل بعد — حمّل الملف الأول من الإعدادات أولًا",hasDiwan2,!hasDiwan2)
+    +'<p class="hint" id="bk-space-hint"></p>'
+    +chk("bk-favs","المفضلة والمجموعات","قصائدك المحفوظة ومجموعاتك",true,false)
+    +chk("bk-books","الكتب المنزّلة (السجل فقط)","سجل الكتب المنزّلة — لا ملفات الكتب نفسها",true,false)
+    +chk("bk-account","الحساب","الاسم واسم المستخدم وصورة البروفايل",true,false)
+    +chk("bk-settings","الإعدادات والمظهر","الثيم واللون والخلفية والإطار وحجم الخط والواي فاي فقط واسم الصفحة",true,false)
+    +'<div class="actions"><button class="btn solid" data-backup-save style="flex:1;justify-content:center">حفظ النسخة</button>'
+    +'<button class="btn" data-sheet-close>إلغاء</button></div>');
+  updateBkSpaceHint();
+  ["bk-diwan2"].forEach(function(id){
+    var el=document.getElementById(id);
+    if(el)el.addEventListener("change",updateBkSpaceHint);
+  });
+}
+/* v1.9.1: المساحة المؤقتة المطلوبة لبناء الـzip = حجم ملف الشعر
+   المُعلَّم عليه (الحجم الحقيقي الثابت). تُحرَّر تلقائيًا بعد الحفظ. */
+function updateBkSpaceHint(){
+  var hint=document.getElementById("bk-space-hint");
+  if(!hint)return;
+  function on(id){var el=document.getElementById(id);return !!(el&&el.checked&&!el.disabled);}
+  var need=0;
+  if(on("bk-diwan2"))need+=diwanRealBytes("diwan-2-poetry.db.xz");
+  if(need>0){
+    hint.textContent="المساحة المؤقتة المطلوبة لبناء النسخة: ≈ "+num(Math.round(need/1000000))+" ميجابايت — تُحرَّر تلقائيًا بعد الحفظ، ولا تُحذف الملفات الأصلية أبدًا.";
+  }else{
+    hint.textContent="بدون ملف الشعر تُحفظ نسخة JSON صغيرة (الإعدادات والمفضلة فقط).";
+  }
+}
+function backupSubsetFromSheet(){
+  function on(id){var el=document.getElementById(id);return !!(el&&el.checked);}
+  var sub={};
+  if(on("bk-favs")){sub.favs=state.favs;sub.groups=state.groups;}
+  if(on("bk-books")){sub.downloads=state.downloads;}
+  if(on("bk-account")){sub.accountName=state.accountName;sub.accountUser=state.accountUser;sub.accountPhoto=state.accountPhoto;}
+  if(on("bk-settings")){sub.theme=state.theme;sub.accent=state.accent;sub.bg=state.bg;sub.bgTransp=state.bgTransp;sub.customBg=state.customBg;sub.frame=state.frame;sub.fontSize=state.fontSize;sub.wifiOnly=state.wifiOnly;sub.pageName=state.pageName;sub.showPageName=state.showPageName;sub.showPhotoOnCard=state.showPhotoOnCard;}
+  return {subset:sub,diwan2:on("bk-diwan2")};
+}
+function saveBackupSubset(){
+  var sel=backupSubsetFromSheet();
+  closeSheet();
+  var nat=nativeFs();
+  var rec2=BOOK_FILES["diwan-2-poetry.db.xz"];
+  var inc2=!!(sel.diwan2&&rec2);
+  if(inc2){
+    if(nat&&nat.DiwanDownload&&typeof nat.DiwanDownload.createBackupDocument==="function"){
+      var name=backupFileName(".zip");
+      var stateB64=b64encodeUtf8(JSON.stringify(sel.subset));
+      var needMB=Math.round(diwanRealBytes("diwan-2-poetry.db.xz")/1000000);
+      toast("جارٍ تجهيز النسخة الاحتياطية (zip مع ملف الشعر — ≈ "+num(needMB)+" ميجابايت مساحة مؤقتة)…");
+      return withTimeout(nat.DiwanDownload.createBackupDocument({fileName:name,stateB64:stateB64,
+        includeDiwan2:inc2,diwan2XzAbs:inc2?(rec2.absPath||""):""}),60000,"timeout").then(function(r){
+        toast("حُفظت النسخة الاحتياطية: "+(r.displayPath||r.name||name));
+      }).catch(function(e){
+        var m=String((e&&e.message)||"");
+        if(/cancel|abort/i.test(m)){toast("أُلغي حفظ النسخة الاحتياطية");return;}
+        if(/timeout/.test(m)){toast("تعذّر حفظ النسخة الاحتياطية — لم يرد نظام الحفظ (انتهت المهلة)");return;}
+        var ns=m.match(/no-space:(\d+):(\d+)/);
+        if(ns){toast("لا توجد مساحة كافية لحفظ النسخة — تحتاج ≈ "+num(Math.round(Number(ns[1])/1000000))+" ميجابايت والمتاح "+num(Math.round(Number(ns[2])/1000000))+" ميجابايت. ألغِ تحديد ملفٍ من النسخة أو احذف بعض الملفات ثم أعد المحاولة");return;}
+        toast("تعذّر حفظ النسخة الاحتياطية ("+m+")");
+      });
+    }
+    toast("النسخة الاحتياطية المضغوطة (zip مع ملف الشعر) تحتاج تطبيق الهاتف — حُفظت نسخة JSON بدون ملف الشعر بدلًا منها");
+    return saveBackupNative(sel.subset,backupFileName(".json"));
+  }
+  return saveBackupNative(sel.subset,backupFileName(".json"));
+}
+/* دمج نسخة مستعادة: تُدمج الأقسام الموجودة في الملف فقط، ويبقى الباقي كما هو */
+function mergeBackupState(data){
+  if(!data||typeof data!=="object")return false;
+  var keys=["favs","groups","downloads","accountName","accountUser","accountPhoto","theme","accent","bg","bgTransp","customBg","frame","fontSize","wifiOnly","pageName","showPageName","showPhotoOnCard"];
+  var any=false;
+  keys.forEach(function(k){if(data[k]!==undefined){state[k]=data[k];any=true;}});
+  return any;
+}
+/* v1.9: الاستعادة الأصلية — منتقي نظام (.zip/.json) ثم قراءة النسخة من البلجن.
+   v1.9.2: صيغة .zip قد تعيد ملف الشعر (diwan-2) في bk.diwanFiles فيُسجَّل
+   ويُفعَّل؛ ونسخ v1.9 القديمة (ملف واحد في bk.diwanXzAbs) تُقبل كما هي.
+   نسخ v1.9.1 القديمة قد تحمل أيضًا ملف حزمة الكتب (diwan-3) — يُتجاهل
+   تمامًا لأن الحزمة أُلغيت. نسخ .json القديمة تُقبل كما هي.
+   لا دعم أبدًا لصيغة .diwanbackup القديمة (من تطبيق آخر). */
+function restoreNativeBackup(){
+  var nat=nativeFs();
+  var DD=nat&&nat.DiwanDownload;
+  if(!DD||typeof DD.openRestoreDocument!=="function"||typeof DD.readBackup!=="function")return false;
+  toast("اختر ملف النسخة الاحتياطية…");
+  withTimeout(DD.openRestoreDocument({}),60000,"timeout").then(function(pick){
+    if(!pick||!pick.uri)throw new Error("cancelled");
+    return withTimeout(DD.readBackup({uri:pick.uri}),60000,"timeout");
+  }).then(function(bk){
+    if(!bk||!bk.stateJson)throw new Error("bad-backup");
+    var data;
+    try{data=JSON.parse(bk.stateJson);}catch(e){throw new Error("bad-backup");}
+    if(!mergeBackupState(data))throw new Error("bad-backup");
+    normalizeState();applySettings();persist();render();
+    toast("استُعيدت النسخة الاحتياطية ❖");
+    var diwanFiles=[];
+    if(bk.format==="zip"){
+      if(bk.diwanFiles&&bk.diwanFiles.length)diwanFiles=bk.diwanFiles;
+      else if(bk.diwanXzAbs)diwanFiles=[{file:"diwan-2-poetry.db.xz",absPath:bk.diwanXzAbs,size:bk.diwanXzSize||0}];
+    }
+    /* v1.9.2: نسخ v1.9.1 قد تحمل ملف حزمة الكتب — يُتجاهل (الحزمة أُلغيت). */
+    diwanFiles=diwanFiles.filter(function(df){return df.file==="diwan-2-poetry.db.xz";});
+    diwanFiles.forEach(function(df){
+      var title="دواوين الشعر الكاملة — الملف الأول";
+      BOOK_FILES[df.file]={title:title,size:df.size||0,downloadedAt:Date.now(),storage:"downloads",absPath:df.absPath,subFolder:"Data"};
+      idbPut({id:df.file,title:title,size:df.size||0,downloadedAt:Date.now(),storage:"downloads",absPath:df.absPath,subFolder:"Data"}).catch(function(){});
+    });
+    if(diwanFiles.length){
+      toast("جارٍ تفعيل الدواوين المستعادة…");
+      var chain=Promise.resolve();
+      diwanFiles.forEach(function(df){
+        chain=chain.then(function(){
+          if(df.file==="diwan-2-poetry.db.xz")return Promise.resolve(activateDiwan2(df.absPath));
+          return Promise.resolve();
+        });
+      });
+      chain.catch(function(e){toast("تعذّر تفعيل بعض الدواوين المستعادة ("+((e&&e.message)||"خطأ غير معروف")+")");});
+    }
+  }).catch(function(e){
+    var m=String((e&&e.message)||"");
+    if(/cancel|abort/i.test(m)){toast("أُلغيت استعادة النسخة الاحتياطية");return;}
+    if(/timeout/.test(m)){toast("تعذّرت الاستعادة — لم يرد نظام الملفات (انتهت المهلة)");return;}
+    toast("تعذّرت استعادة النسخة الاحتياطية ("+m+")");
+  });
+  return true;
 }
 function saveBackupDirectFallback(name,data){
   return nativeSaveFileToDownloads({name:name,b64:b64encodeUtf8(data),mime:"application/json"}).then(function(p){
@@ -2722,8 +3370,8 @@ function saveBackupDirectFallback(name,data){
    يُعرض إشعار مع زر تحميل ينزّل APK عبر DownloadManager إلى
    التنزيلات/ديوان العرب/ ثم يفتح مثبّت الحزمة. إن لم يُنشر version.json
    بعد (لا Release منشور حاليًا) يقول الزر ذلك بصراحة بدل الفشل بصمت. */
-var APP_VERSION_CODE=9;
-var APP_VERSION_NAME="1.8";
+var APP_VERSION_CODE=12;
+var APP_VERSION_NAME="1.9.2";
 var VERSION_JSON_URL="https://mahmoudshawky2026.github.io/diwan-al-arab/version.json";
 var UPDATE_CHECKING=false;
 function checkForUpdate(){
@@ -2788,13 +3436,13 @@ function downloadUpdateApk(v){
     window.open(url,"_blank");
   }
 }
-/* v1.4: تحميل دليل التطبيق من Archive.org — مع فحص 404 الصادق */
+/* v1.4: تحميل دليل التطبيق — مع فحص 404 الصادق (v1.9: من GitHub Pages لا Archive.org) */
 function downloadGuidePdf(){
   var nat=nativeFs();
   if(nat&&nat.DiwanDownload){
     toast("جارٍ التحقق من الدليل…");
     nat.DiwanDownload.head({url:GUIDE_PDF_URL}).then(function(r){
-      if(r.status===404){toast("الدليل لم يُرفع بعد على Archive.org");return;}
+      if(r.status===404){toast("الدليل لم يُرفع بعد على GitHub");return;}
       if(r.status!==200){toast("تعذّر الوصول إلى الدليل الآن — حاول لاحقًا");return;}
       return nat.DiwanDownload.download({url:GUIDE_PDF_URL,fileName:"diwan-al-arab-guide.pdf",title:"دليل ديوان العرب",subFolder:"pdf"}).then(function(d){
         return waitForDownload(nat.DiwanDownload,d.id,"diwan-al-arab-guide.pdf",0,100).then(function(){
@@ -2803,7 +3451,7 @@ function downloadGuidePdf(){
         });
       });
     }).catch(function(e){
-      if(e&&/404/.test(String(e.message||"")))toast("الدليل لم يُرفع بعد على Archive.org");
+      if(e&&/404/.test(String(e.message||"")))toast("الدليل لم يُرفع بعد على GitHub");
       else toast("تعذّر تحميل الدليل ("+(e&&e.message?e.message:"خطأ غير معروف")+")");
     });
     return;
@@ -2813,7 +3461,7 @@ function downloadGuidePdf(){
       return nat.Filesystem.getUri({path:"diwan-al-arab-guide.pdf",directory:nat.Directory.Cache});
     }).then(function(u){return nat.Share.share({title:"diwan-al-arab-guide.pdf",files:[u.uri],dialogTitle:"مشاركة أو حفظ"});})
     .then(function(){toast("حُفظ الدليل — شاركه أو احفظه من قائمة المشاركة ❖");})
-    .catch(function(){toast("الدليل لم يُرفع بعد على Archive.org");});
+    .catch(function(){toast("الدليل لم يُرفع بعد على GitHub");});
     return;
   }
   window.open(GUIDE_PDF_URL,"_blank");
@@ -2831,6 +3479,12 @@ function searchHtml(q){
   if(!poets.length&&!poems.length&&!books.length)
     return '<div class="empty"><span class="ic">❖</span><p>لا نتائج عن «'+esc(q)+'» في العيّنة التجريبية.<br>جرّب: المتنبي، الحكمة، الزهد، الطويل، الأطلال…</p></div>';
   var html="";
+  /* v1.9: عند التفعيل تُضاف نتائج FTS من الديوان الكامل (تُملأ بعد العرض) */
+  if(diwanPoetryActive()){
+    html+=secTitle("قصائد من الديوان الكامل")
+      +'<div id="dbSearchResults"><p class="hint">جارٍ البحث في الديوان الكامل…</p></div>';
+    setTimeout(function(){runDbSearch(nq);},30);
+  }
   if(poets.length)html+=secTitle("الشعراء")+'<div class="grid g-poets">'+poets.map(poetCard).join("")+'</div>';
   if(poems.length)html+=secTitle("القصائد والأبيات")+'<div class="list">'+poems.map(poemRow).join("")+'</div>';
   if(books.length)html+=secTitle("الكتب")+'<div class="list">'+books.map(function(b){
@@ -3405,7 +4059,7 @@ function bindView(){
   });
   ["#backupDl","#backupDl2"].forEach(function(sel){
     var bd=$(sel);
-    if(bd)bd.addEventListener("click",function(){saveBackupNative();});
+    if(bd)bd.addEventListener("click",function(){openBackupSheet();});
   });
   var ab=$("#accountBtn");
   if(ab)ab.addEventListener("click",function(){accountFormOpen=!accountFormOpen;var f=$("#accountForm");if(f)f.hidden=!accountFormOpen;});
@@ -3453,15 +4107,20 @@ function bindView(){
   });
   var bu=$("#backupUp"),bf=$("#backupFile");
   if(bu&&bf){
-    bu.addEventListener("click",function(){bf.click();});
+    /* v1.9: في التطبيق يُفتح منتقي النظام (.zip/.json) أولًا؛ وفي الويب أو
+       عند غياب البلجن يُستخدم اختيار الملف العادي كبديل */
+    bu.addEventListener("click",function(){if(!restoreNativeBackup())bf.click();});
     bf.addEventListener("change",function(){
       var f=bf.files[0];if(!f)return;
       var r=new FileReader();
       r.onload=function(){
         try{
           var data=JSON.parse(r.result);
-          if(!data||typeof data!=="object"||(!Array.isArray(data.favs)&&!Array.isArray(data.groups)))throw 0;
-          state=Object.assign(state,data);normalizeState();applySettings();persist();render();
+          if(!data||typeof data!=="object")throw 0;
+          /* نسخ .json القديمة (حالة كاملة) والانتقائية الجديدة: دمج الأقسام
+             الموجودة فقط، والباقي يبقى كما هو */
+          if(!mergeBackupState(data))throw 0;
+          normalizeState();applySettings();persist();render();
           toast("استُعيدت النسخة الاحتياطية ❖");
         }catch(e){toast("ملف غير صالح");}
       };
@@ -3634,6 +4293,21 @@ document.addEventListener("click",function(ev){
     toast(state.showPhotoOnCard?"ستظهر صورة البروفايل على بطاقات التصدير":"لن تظهر صورة البروفايل على البطاقات");return;}
   var ac=ev.target.closest("[data-acc]");
   if(ac){settingsOpen=settingsOpen===ac.dataset.acc?null:ac.dataset.acc;render();return;}
+  var bsv=ev.target.closest("[data-backup-save]");
+  if(bsv){saveBackupSubset();return;}
+  var act=ev.target.closest("[data-activate]");
+  if(act){
+    if(act.dataset.activate==="diwan2")activateDiwan2();
+    return;
+  }
+  var rd=ev.target.closest("[data-redownload]");
+  if(rd){redownloadDiwan(rd.dataset.redownload);return;}
+  var dm=ev.target.closest("[data-dbmore]");
+  if(dm){
+    var dp=dm.dataset.dbmore.split(":");
+    loadDbPoetPoems("",Number(dp[1]),dp[0],Number(dp[2]));
+    return;
+  }
   var gd=ev.target.closest("[data-guide-dl]");
   if(gd){downloadGuidePdf();return;}
   var cu=ev.target.closest("[data-check-update]");
@@ -3674,11 +4348,18 @@ document.addEventListener("click",function(ev){
   if(cf){var cv=cf.dataset.catfilter.split(":");
     var newArg=cv[0]+"|"+cv.slice(1).join(":");
     /* v1.8: إعادة النقر على الشريحة المحددة أصلًا لا تفعل شيئًا — قبلها كانت
-       تعيد بناء الصفحة كاملة (حتى 2,300 صف) بلا أي تغيير */
+       تعيد بناء الصفحة كاملة (حتى 2,300 صف) بلا أي تغيير.
+       v1.9.2: استثناء تبويب العصور — بعد إلغاء شريحة «كل العصور» صارت إعادة
+       النقر على العصر النشط هي طريق العودة إلى القائمة الكاملة (كل الشعراء)؛
+       أما باقي التبويبات فتبقى شريحة «كل …» الخاصة بها هي طريق العودة، فيبقى
+       حارس v1.8 ساريًا عليها. */
     if(route.view==="browse"){
       var pa=String(route.arg||"eras").split("|");
       var curArg=pa[0]+"|"+((pa.length>1&&pa[1]!=="")?pa[1]:"");
-      if(curArg===newArg)return;
+      if(curArg===newArg){
+        if(cv[0]==="eras"){route={view:"browse",arg:"eras"};render();}
+        return;
+      }
     }
     route={view:"browse",arg:newArg};render();return;}
   var cm=ev.target.closest("[data-catmore]");
@@ -3742,11 +4423,11 @@ window.addEventListener("scroll",function(){
   scrollSaveTimer=setTimeout(function(){persist();},800);
 },{passive:true});
 window.addEventListener("pagehide",function(){if(state.lastRead)persist();});
-loadBookFiles(); loadBookDirHandle(); render();
+loadBookFiles(); loadBookDirHandle(); loadDiwanIncomplete(); render();
 setupNativeBackButton();setTimeout(setupNativeBackButton,1500); /* v1.6: اعتراض زر الرجوع (قد يتأخر جسر Capacitor قليلًا عن الإقلاع) */
 /* v1.5: استئناف تتبّع التنزيلات الجارية وفحص مجلد التنزيلات عند الإقلاع،
    وعند عودة التطبيق للواجهة أو عودة الاتصال */
-resumeActiveDownloads(); scanDownloadsFolder();
+resumeActiveDownloads(); scanDownloadsFolder().then(function(){restoreDiwanConnections();});
 window.addEventListener("online",function(){resumeQueuedDownloads();resumeActiveDownloads();scanDownloadsFolder();});
 document.addEventListener("visibilitychange",function(){if(!document.hidden){resumeQueuedDownloads();resumeActiveDownloads();scanDownloadsFolder();}});
 </script>
