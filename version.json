@@ -1,1 +1,8 @@
-{"apkFileName":"diwan-al-arab-1.9.3-release.apk","apkUrl":"https://github.com/mahmoudshawky2026/diwan-al-arab/releases/download/v1.9.3/diwan-al-arab-1.9.3-release.apk","notes":"بطاقات الرئيسية تعرض الأرقام الحقيقية بعد تفعيل ديوان الشعر: 2,300 شاعر / 117,088 قصيدة / 275 كتاب أدب؛ تفعيل ديوان الشعر بعد التحميل؛ نسخة احتياطية انتقائية تشمل ملف ديوان الشعر؛ إصلاح زر «رجوع إلى الشعراء»؛ زر الدليل من الموقع مباشرة؛ إزالة عبارات «نسخة تجريبية».","releaseDate":"2026-12-19","versionCode":13,"versionName":"1.9.3"}
+{
+  "apkFileName": "diwan-al-arab-1.9.4-release.apk",
+  "apkUrl": "https://github.com/mahmoudshawky2026/diwan-al-arab/releases/download/v1.9.4/diwan-al-arab-1.9.4-release.apk",
+  "notes": "إخفاء ملاحظة «عيّنة مصغّرة» بعد تفعيل النسخة الكاملة؛ إصلاح الضغط على الشاعر في تصنيفات العصور والبلدان — صار يفتح صفحة الشاعر بقصائده مباشرة؛ الضغط على بيت في تصنيفات القافية والبحور صار يفتح قصيدته مباشرة؛ إصلاح الضغط على نتائج بحث الشعراء.",
+  "releaseDate": "2026-12-23",
+  "versionCode": 14,
+  "versionName": "1.9.4"
+}
