@@ -491,6 +491,7 @@ nav.bottom .in{max-width:640px;margin:0 auto;display:flex;gap:4px}
 .poet-head.poets6,.poet-row.poets6{grid-template-columns:minmax(0,1fr) 3.2rem 3.8rem}
 .poet-head .idx,.poet-row .idx{text-align:center;color:var(--muted);font-size:.78rem;font-family:var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .poet-row[data-go]{cursor:pointer}
+.row-card[data-go]{cursor:pointer}
 .poet-row[data-go]:active{background:var(--surface-2)}
 .poet-gender{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
 .poet-gender .chip{flex:1;min-width:0;justify-content:center}
@@ -1036,7 +1037,8 @@ function book(id){return BOOKS.filter(function(b){return b.id===id;})[0];}
 function poemsOf(pid){return POEMS.filter(function(p){return p.poet===pid;});}
 function isFav(id){return (state.groups||[]).some(function(g){return g.poems.indexOf(id)>-1;});}
 function poemMoods(pm){return POEM_MOODS[pm.id]||[];}
-function norm(s){return String(s).replace(/[\u064B-\u0652\u0640]/g,"")
+/* v1.9.5: البحث بتجاهل التشكيل — تُحذف كل علامات التشكيل (U+064B–U+065F + U+0670) والتطويل */
+function norm(s){return String(s).replace(/[\u064B-\u065F\u0670\u0640]/g,"")
   .replace(/[إأآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").trim();}
 var toastTimer=null,toastBound=false;
 /* v1.4: صورة صاحب الفكرة مضمّنة في التطبيق (تظهر دائمًا بلا إنترنت) */
@@ -1114,10 +1116,11 @@ function wordHtml(tok){
   return '<span class="word">'+esc(tok)+'</span>';
 }
 function lineHtml(line){return line.split(" ").map(wordHtml).join(" ");}
-var selectedVerse={poem:null,index:0};
+/* v1.9.5-fix: التحديد مجموعة أبيات لا بيتًا واحدًا — الضغط على ❖ يضيف البيت للمجموعة أو يزيله منها */
+var selectedVerses={poem:null,indices:[]};
 function versesHtml(pm,selectable){
   return '<div class="verses">'+pm.verses.map(function(v,i){
-    var sel=selectable&&selectedVerse.poem===pm.id&&selectedVerse.index===i;
+    var sel=selectable&&selectedVerses.poem===pm.id&&selectedVerses.indices.indexOf(i)>-1;
     var sep=selectable
       ?'<button class="sel-btn" data-selverse="'+pm.id+':'+i+'" aria-label="تحديد هذا البيت للتصدير" title="حدّد هذا البيت لتصديره بطاقةً">❖</button>'
       :'<span class="sep">❖</span>';
@@ -1298,8 +1301,9 @@ function viewHome(){
    +'<div class="grid g-cats">'+cats.map(function(c){
       return '<button class="cat-tile" data-cat="'+c[0]+'"><span class="ic">'+c[1]+'</span><b>'+c[2]+'</b><span>'+c[3]+'</span></button>';
     }).join("")+'</div>'
-   +'<div class="note">هذه عيّنة مصغّرة لمعاينة الشكل والتصميم.<br>'
-   +'النسخة الكاملة ستضم <b>٢٫٤ مليون بيت شعري</b> و<b>٢٧٥ كتاب أدب</b> تُستورد من الإنترنت عند الطلب.</div>'
+   /* v1.9.4: الملاحظة تُخفى بعد التفعيل — كانت تظهر مع البطاقات الحقيقية */
+   +(diwanPoetryActive()?"":'<div class="note">هذه عيّنة مصغّرة لمعاينة الشكل والتصميم.<br>'
+   +'النسخة الكاملة ستضم <b>٢٫٤ مليون بيت شعري</b> و<b>٢٧٥ كتاب أدب</b> تُستورد من الإنترنت عند الطلب.</div>')
    +'<div class="actions" style="justify-content:center;margin-top:14px"><button class="btn" data-goto-about>حول التطبيق</button><button class="btn" data-goto-support>الدعم</button></div>';
 }
 /* ---------- تبويب الشعراء — قائمة مسطّحة قابلة للبحث بكل شعراء الموسوعة (2300) ---------- */
@@ -1323,7 +1327,7 @@ function poetsListHtml(){
   if(poetsShown<list.length)h+='<div class="actions" style="margin-top:14px"><button class="btn solid" data-poetsmore>عرض المزيد ('+num(list.length-poetsShown)+' متبقية)</button></div>';
   return secTitle("كل الشعراء — "+num(list.length)+" من "+num(POETS_ALL.length))+(list.length?h:'<p class="hint">لا توجد نتائج مطابقة.</p>');
 }
-function filterPoetsAll(v){poetsQuery=v||"";poetsShown=100;var el=document.getElementById("poets-list");if(el)el.innerHTML=poetsListHtml();}
+function filterPoetsAll(v){poetsQuery=v||"";poetsShown=100;var el=document.getElementById("poets-list");if(el){el.innerHTML=poetsListHtml();bindDynamic(el);} /* v1.9.4 rebuild: ربط صفوف نتائج البحث (data-go) */}
 function poetsGenderHtml(){
   function gBtn(v,label){
     var c=v==="all"?POETS_ALL.length:POETS_ALL.filter(function(p){return p[6]===v;}).length;
@@ -1384,10 +1388,18 @@ function poetHeadHtml(){
   return '<div class="poet-head poets6"><span>الشاعر</span><span>قصائد</span><span>أبيات</span></div>';
 }
 function catPoetRow(p){
+  /* v1.9.4: عند التفعيل يفتح النقر صفحة الشاعر (كما في تبويب الشعراء) بدل
+     رسالة «تأتي مع تحميل الدواوين» — الحالة نفسها التي تقرأها viewPoetAll */
+  if(diwanPoetryActive())return '<div class="poet-row poets6" role="button" tabindex="0" data-go="poetall:'+p[0]+'">'
+   +'<span class="nm">'+esc(p[1])+'</span><span class="num">'+num(p[4])+'</span><span class="num">'+num(p[5])+'</span></div>';
   return '<div class="poet-row poets6" role="button" tabindex="0" data-toast="قصائد «'+esc(p[1])+'» الكاملة تأتي مع تحميل الدواوين الكاملة من الإعدادات ❖">'
    +'<span class="nm">'+esc(p[1])+'</span><span class="num">'+num(p[4])+'</span><span class="num">'+num(p[5])+'</span></div>';
 }
 function catPoemRow(sm,extra){
+  /* v1.9.4: عند التفعيل يفتح النقر على البيت قصيدته مباشرة (dbpoem) —
+     sm[0] هو معرّف القصيدة نفسه في قاعدة الديوان؛ لا صفحة الشاعر */
+  if(diwanPoetryActive())return '<div class="row-card" role="button" tabindex="0" data-go="dbpoem:'+sm[0]+'"><div class="grow"><div class="first">'+esc(sm[5])+' ❖ '+esc(sm[6])+'</div>'
+   +'<div class="sub">'+esc(sm[1])+' · '+num(sm[2])+' بيتًا · '+extra+'</div></div></div>';
   return '<div class="row-card"><div class="grow"><div class="first">'+esc(sm[5])+' ❖ '+esc(sm[6])+'</div>'
    +'<div class="sub">'+esc(sm[1])+' · '+num(sm[2])+' بيتًا · '+extra+'</div></div></div>';
 }
@@ -2539,10 +2551,18 @@ function catChip(tab,val,label,small,on){
 }
 function catSum(list,idx){var t=0;list.forEach(function(p){t+=p[idx];});return t;}
 function catPoetRow(p){
+  /* v1.9.4: عند التفعيل يفتح النقر صفحة الشاعر (كما في تبويب الشعراء) بدل
+     رسالة «تأتي مع تحميل الدواوين» — الحالة نفسها التي تقرأها viewPoetAll */
+  if(diwanPoetryActive())return '<div class="poet-row poets6" role="button" tabindex="0" data-go="poetall:'+p[0]+'">'
+   +'<span class="nm">'+esc(p[1])+'</span><span class="num">'+num(p[4])+'</span><span class="num">'+num(p[5])+'</span></div>';
   return '<div class="poet-row poets6" role="button" tabindex="0" data-toast="قصائد «'+esc(p[1])+'» الكاملة تأتي مع تحميل الدواوين الكاملة من الإعدادات ❖">'
    +'<span class="nm">'+esc(p[1])+'</span><span class="num">'+num(p[4])+'</span><span class="num">'+num(p[5])+'</span></div>';
 }
 function catPoemRow(sm,extra){
+  /* v1.9.4: عند التفعيل يفتح النقر على البيت قصيدته مباشرة (dbpoem) —
+     sm[0] هو معرّف القصيدة نفسه في قاعدة الديوان؛ لا صفحة الشاعر */
+  if(diwanPoetryActive())return '<div class="row-card" role="button" tabindex="0" data-go="dbpoem:'+sm[0]+'"><div class="grow"><div class="first">'+esc(sm[5])+' ❖ '+esc(sm[6])+'</div>'
+   +'<div class="sub">'+esc(sm[1])+' · '+num(sm[2])+' بيتًا · '+extra+'</div></div></div>';
   return '<div class="row-card"><div class="grow"><div class="first">'+esc(sm[5])+' ❖ '+esc(sm[6])+'</div>'
    +'<div class="sub">'+esc(sm[1])+' · '+num(sm[2])+' بيتًا · '+extra+'</div></div></div>';
 }
@@ -2804,7 +2824,8 @@ function runDbSearch(nq){
   var terms=String(nq||"").split(/\s+/).filter(Boolean).map(function(w){return '"'+w.replace(/"/g,"")+'"*';});
   if(!terms.length){box.innerHTML="";return;}
   var match=terms.join(" AND ");
-  diwanQuery("diwan2","SELECT DISTINCT poem_id AS pid FROM verses_fts WHERE verses_fts MATCH ? LIMIT 50",[match]).then(function(rows){
+  /* v1.9.5: verses_fts جدول FTS خارجي بلا عمود poem_id — يُجلب عبر ربط verses */
+  diwanQuery("diwan2","SELECT DISTINCT v.poem_id AS pid FROM verses_fts JOIN verses v ON v.id=verses_fts.rowid WHERE verses_fts MATCH ? LIMIT 50",[match]).then(function(rows){
     var inp=document.getElementById("searchInput");
     if(inp&&norm(inp.value)!==nq)return; /* بحث أحدث كُتب أثناء الانتظار */
     var ids=rows.map(function(r){return Number(r.pid);}).filter(function(x){return x>0;});
@@ -2850,7 +2871,7 @@ function viewPoem(id){
   return viewPoemPage(pm);
 }
 function viewPoemPage(pm){
-  if(selectedVerse.poem!==pm.id)selectedVerse={poem:pm.id,index:0};
+  if(selectedVerses.poem!==pm.id)selectedVerses={poem:pm.id,indices:[]};
   var p=poet(pm.poet);if(!p)return viewHome();
   return pageHead("قراءة القصيدة",pm.topic+" · بحر "+pm.meter+" · قافية "+pm.qafiya)+resumeScrollHtml(pm)
    +frameHtml(pm,"❖ "+pm.topic+" ❖",poemActions(pm),true)
@@ -3142,7 +3163,7 @@ function viewInstructions(){
    +sec("القراءة والاستئناف",'<p>عندما تعود إلى قصيدة أو كتاب كنت تقرؤه، تظهر بطاقة «متابعة القراءة» — اضغطها للقفز إلى حيث توقفت، ثم تختفي البطاقة.</p>'
     +'<p>صفحات الكتاب تعرض ٥٠ سطرًا في كل صفحة؛ اضغط «التالي» لمتابعة القراءة. وللبحث عن كلمة أو عبارة داخل الكتاب اضغط زر «بحث في الكتاب» أعلى صفحة القراءة، ثم اضغط أي نتيجة للانتقال إلى صفحتها.</p>')
    +sec("التصدير والبطاقات",'<p>قبل التصدير تظهر معاينة حيّة للبطاقة كما ستُصدَّر — بدّل الإطار وستتحدث المعاينة فورًا، ثم اضغط زر التصدير. ثلاثة خيارات: صورة، نص، PDF.</p>'
-    +'<p>اضغط ❖ بجانب أي بيت لتحديده ثم صدّره بطاقةً جاهزة للنشر بزر «تصدير بيت»، أو صدّر القصيدة كاملة بزر «تصدير قصيدة». واضغط الكلمات الذهبية المنقّطة لشرحها.</p>'
+    +'<p>اضغط ❖ بجانب أي بيت لتحديده — يمكنك تحديد بيت واحد أو عدة أبيات بأي ترتيب — ثم صدّرها معًا بطاقةً جاهزة للنشر بزر «تصدير بيت»، أو صدّر القصيدة كاملة بزر «تصدير قصيدة». واضغط الكلمات الذهبية المنقّطة لشرحها.</p>'
     +'<p>يظهر اسم صفحتك كعلامة مائية أسفل صور القصائد التي تصدّرها (من الإعدادات، ويمكن إخفاؤه). وصورة البروفايل تظهر على البطاقات فقط إذا فعّلت الخيار في الإعدادات؛ الافتراضي إيقافه.</p>')
    +sec("الحساب والنسخة الاحتياطية",'<p>حساب محلي على جهازك فقط — بلا خادم وبلا تسجيل دخول، ويُحفظ ضمن النسخة الاحتياطية. من الإعدادات يمكنك حفظ نسخة احتياطية من كل إعداداتك ومجموعاتك، واستعادتها لاحقًا من ملف النسخة.</p>')
    +sec("المظهر والخطوط",'<p>فاتح أو داكن، ولون التمييز، أو أحد الثيمات التراثية الأربعة. إطار عرض القصائد يظهر فعليًا في صفحة قراءة القصيدة. خلفية واجهة التطبيق مع التحكم في شفافيتها (كلما زادت الشفافية قلّ ظهور الصورة). خط قراءة القصائد وحجمه — جرّب وشاهد المعاينة، ويُحفظ اختيارك.</p>')
@@ -3399,8 +3420,8 @@ function saveBackupDirectFallback(name,data){
    يُعرض إشعار مع زر تحميل ينزّل APK عبر DownloadManager إلى
    التنزيلات/ديوان العرب/ ثم يفتح مثبّت الحزمة. إن لم يُنشر version.json
    بعد (لا Release منشور حاليًا) يقول الزر ذلك بصراحة بدل الفشل بصمت. */
-var APP_VERSION_CODE=13;
-var APP_VERSION_NAME="1.9.3";
+var APP_VERSION_CODE=15;
+var APP_VERSION_NAME="1.9.5";
 /* v1.9.2: الإصدار من الطرف الأصلي (App.getInfo) حتى لا يبقى نص قديم في التذييل — الثابت أعلاه احتياطي فقط. */
 (function(){try{var a=window.DiwanNative&&window.DiwanNative.App;if(a&&a.getInfo){a.getInfo().then(function(info){if(info&&info.version){APP_VERSION_NAME=info.version;var c=Number(info.build);if(c>0)APP_VERSION_CODE=c;}}).catch(function(){});}}catch(e){}})();
 var VERSION_JSON_URL="https://mahmoudshawky2026.github.io/diwan-al-arab/version.json";
@@ -3501,22 +3522,25 @@ function downloadGuidePdf(){
 /* ================= البحث ================= */
 function searchHtml(q){
   var nq=norm(q);if(nq.length<2)return "";
-  var poets=POETS.filter(function(p){return norm(p.name+" "+p.era+" "+p.countries.join(" ")).indexOf(nq)>-1;});
+  /* v1.9.5: البحث في كل شعراء الموسوعة (POETS_ALL، 2300) لا في عيّنة POETS الثمانية — يُعرض بصفوف catPoetRow نفسها في تبويب الشعراء */
+  var poets=(POETS_ALL||[]).filter(function(p){return norm(p[1]+" "+p[2]+" "+p[3]).indexOf(nq)>-1;}).slice(0,100);
   var poems=POEMS.filter(function(pm){
     var hay=pm.title+" "+pm.topic+" "+poemMoods(pm).join(" ")+" "+pm.meter+" "+pm.qafiya+" "+poet(pm.poet).name+" "
       +pm.verses.map(function(v){return v[0]+" "+v[1];}).join(" ");
     return norm(hay).indexOf(nq)>-1;});
   var books=BOOKS.filter(function(b){return norm(b.title+" "+b.author).indexOf(nq)>-1;});
-  if(!poets.length&&!poems.length&&!books.length)
-    return '<div class="empty"><span class="ic">❖</span><p>لا نتائج عن «'+esc(q)+'».<br>جرّب: المتنبي، الحكمة، الزهد، الطويل، الأطلال…</p></div>';
+  /* v1.9.5: لا رجوع مبكر — البحث في الديوان الكامل يعمل حتى لو لم تطابق العيّنة شيئاً */
+  var active=diwanPoetryActive();
+  if(!poets.length&&!poems.length&&!books.length&&!active)
+    return '<div class="empty"><span class="ic">❖</span><p>لا نتائج عن «'+esc(q)+'».<br>جرّب: المتنبي، الحكمة، الزهد، الطويل، الأطلال…<br>البحث في الديوان الكامل يأتي مع تحميل الدواوين الكاملة من الإعدادات.</p></div>';
   var html="";
   /* v1.9: عند التفعيل تُضاف نتائج FTS من الديوان الكامل (تُملأ بعد العرض) */
-  if(diwanPoetryActive()){
+  if(active){
     html+=secTitle("قصائد من الديوان الكامل")
       +'<div id="dbSearchResults"><p class="hint">جارٍ البحث في الديوان الكامل…</p></div>';
     setTimeout(function(){runDbSearch(nq);},30);
   }
-  if(poets.length)html+=secTitle("الشعراء")+'<div class="grid g-poets">'+poets.map(poetCard).join("")+'</div>';
+  if(poets.length)html+=secTitle("الشعراء")+'<div class="list">'+poets.map(catPoetRow).join("")+'</div>';
   if(poems.length)html+=secTitle("القصائد والأبيات")+'<div class="list">'+poems.map(poemRow).join("")+'</div>';
   if(books.length)html+=secTitle("الكتب")+'<div class="list">'+books.map(function(b){
     return '<div class="row-card" role="button" tabindex="0" data-go="book:'+b.id+'"><div class="grow"><h3>'+esc(b.title)+'</h3><div class="sub">'+esc(b.author)+' · '+esc(b.era)+'</div></div><span class="chev">‹</span></div>';
@@ -3938,9 +3962,16 @@ function exportFileName(pm,prefix,ext){
 var exportPreview=null;
 function openExportPreview(kind,pm,index){
   if(!pm)return;
-  exportPreview={kind:kind,pm:pm,index:index||0};
+  /* v1.9.5-fix: نوع "verse" يحمل مصفوفة أرقام الأبيات المحددة (مرتبة بترتيب القصيدة)؛
+     رقم واحد قديم يُعامل كبيت واحد، وبلا تحديد يُصدَّر البيت الأول */
+  var idxArr=(kind==="verse")
+    ?(Array.isArray(index)?index.slice().sort(function(a,b){return a-b;}).filter(function(x){return x>=0&&x<pm.verses.length;}):[Number(index)||0])
+    :[];
+  if(kind==="verse"&&!idxArr.length)idxArr=[0];
+  exportPreview={kind:kind,pm:pm,index:idxArr.length?idxArr[0]:0,indices:idxArr};
   var isPdf=(kind==="pdf");
-  var title=isPdf?"تصدير PDF":(kind==="verse"?"بطاقة البيت المحدد":"بطاقة القصيدة كاملة");
+  var vTitle=(kind==="verse"&&idxArr.length>1)?("بطاقة الأبيات المحددة ("+num(idxArr.length)+")"):"بطاقة البيت المحدد";
+  var title=isPdf?"تصدير PDF":(kind==="verse"?vTitle:"بطاقة القصيدة كاملة");
   openSheet('<h3>'+title+'</h3>'
     +'<p class="hint">'+(isPdf?"معاينة البطاقة كما ستظهر داخل ملف PDF — بدّل الإطار وستتحدث المعاينة فوراً.":"معاينة حيّة للبطاقة كما ستُصدَّر — بدّل الإطار وستتحدث المعاينة فوراً، ثم اضغط زر التصدير.")+'</p>'
     /* v1.7: أزرار التصدير فوق المعاينة مباشرة — في v1.6 كانت أسفل المحتوى
@@ -3964,7 +3995,11 @@ function drawExportPreview(){
   if(!exportPreview)return;
   var box=$("#exportPreviewBox");if(!box)return;
   var pm=exportPreview.pm;
-  var verses=exportPreview.kind==="verse"?[pm.verses[exportPreview.index]||pm.verses[0]]:pm.verses;
+  var verses=exportPreview.kind==="verse"
+    ?(exportPreview.indices&&exportPreview.indices.length
+      ?exportPreview.indices.map(function(ix){return pm.verses[ix];}).filter(Boolean)
+      :[pm.verses[exportPreview.index]||pm.verses[0]])
+    :pm.verses;
   drawPoemCanvas(pm,verses,exportPreview.kind==="verse",function(cv){
     exportPreview.cv=cv;
     box.innerHTML="";
@@ -4051,7 +4086,7 @@ function bindExportPreview(){
   },true);
 }
 function exportPoemImage(pm){openExportPreview("card",pm,0);}
-function exportVerseImage(pm,index){openExportPreview("verse",pm,index);}
+function exportVerseImage(pm,indices){openExportPreview("verse",pm,indices);}
 function exportPoemPdf(pm){openExportPreview("pdf",pm,0);}
 function bindView(){
   var input=$("#searchInput");
@@ -4205,9 +4240,16 @@ document.addEventListener("click",function(ev){
   if(ev.target.closest("[data-gloss-close]")){$("#glossPop").hidden=true;return;}
   if(!ev.target.closest("#glossPop"))$("#glossPop").hidden=true;
   var selv=ev.target.closest("[data-selverse]");
-  if(selv){var sp=selv.dataset.selverse.split(":");
-    selectedVerse={poem:sp[0],index:Number(sp[1])};render();
-    toast("حُدّد البيت — اضغط «بطاقة البيت المحدد» لتصديره");return;}
+  if(selv){var sv=selv.dataset.selverse,ci=sv.lastIndexOf(":");
+    /* v1.9.5-fix: قسّم على آخر نقطتين — معرّف قصيدة الديوان الكامل نفسه فيه نقطتان ("db:123")؛
+       والضغط يبدّل البيت في مجموعة التحديد (إضافة/إزالة) */
+    var pid=sv.slice(0,ci),ix=Number(sv.slice(ci+1));
+    if(selectedVerses.poem!==pid)selectedVerses={poem:pid,indices:[ix]};
+    else{var k=selectedVerses.indices.indexOf(ix);
+      if(k>-1)selectedVerses.indices.splice(k,1);else selectedVerses.indices.push(ix);}
+    render();
+    var nSel=selectedVerses.indices.length;
+    toast(nSel?("حُدّدت "+num(nSel)+" أبيات — اضغط «تصدير بيت» لتصديرها"):"أُزيل البيت من التحديد");return;}
   var mood=ev.target.closest("[data-mood]");
   if(mood){
     var was=mood.classList.contains("on");
@@ -4244,7 +4286,9 @@ document.addEventListener("click",function(ev){
   }
   var gt=ev.target.closest("[data-group-toggle]");
   if(gt){
-    var gp=gt.dataset.groupToggle.split(":");
+    /* v1.9.5-fix: قسّم على أول نقطتين فقط — معرّف القصيدة بعدها قد يحتوي نقطتين ("db:123") */
+    var gtVal=gt.dataset.groupToggle,gi=gtVal.indexOf(":");
+    var gp=[gtVal.slice(0,gi),gtVal.slice(gi+1)];
     var grp=state.groups.filter(function(g){return g.id===gp[0];})[0];
     if(grp){
       var ix=grp.poems.indexOf(gp[1]);
@@ -4279,9 +4323,13 @@ document.addEventListener("click",function(ev){
   if(spk){speakPoem(poem(spk.dataset.speak));return;}
   var iv=ev.target.closest("[data-img-verse]");
   if(iv){
-    var vp=iv.dataset.imgVerse.split(":");
-    var idx=vp.length>1?Number(vp[1]):(selectedVerse.poem===vp[0]?selectedVerse.index:0);
-    exportVerseImage(poem(vp[0]),idx);return;
+    /* v1.9.5-fix: لا تقسيم هنا — قيمة data-img-verse هي معرّف القصيدة كاملًا ("db:123")؛
+       تُصدَّر كل الأبيات المحددة معًا في بطاقة واحدة وبترتيب القصيدة، وبلا تحديد يعود للبيت الأول */
+    var pid=iv.dataset.imgVerse;
+    var idxs=(selectedVerses.poem===pid&&selectedVerses.indices.length)
+      ?selectedVerses.indices.slice().sort(function(a,b){return a-b;})
+      :[0];
+    exportVerseImage(poem(pid),idxs);return;
   }
   var pdf=ev.target.closest("[data-pdf]");
   if(pdf){exportPoemPdf(poem(pdf.dataset.pdf));return;}
@@ -4401,7 +4449,7 @@ document.addEventListener("click",function(ev){
     var cur=catCurrentList(from,catShown);
     var listEl=document.querySelector(".browse-wrap .list");
     if(cur&&listEl){
-      if(cur.rows.length)listEl.insertAdjacentHTML("beforeend",cur.rows.join(""));
+      if(cur.rows.length){listEl.insertAdjacentHTML("beforeend",cur.rows.join(""));bindDynamic(listEl);} /* v1.9.4: ربط الصفوف المُلحقة (data-go) */
       var wrap=cm.closest(".actions");
       if(catShown>=cur.total){if(wrap)wrap.remove();}
       else{cm.textContent="عرض المزيد ("+num(cur.total-catShown)+" متبقية)";}
